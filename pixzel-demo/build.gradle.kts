@@ -10,14 +10,10 @@ dependencies {
     implementation(projects.pixzelArc)
 
     implementation(libs.arc.opengl)
+    implementation(libs.arc.glfw)
+    implementation(libs.arc.vulkan)
+    implementation(libs.arc.input.common)
     implementation(libs.arc.font.native)
-    implementation(libs.arc.input.glfw)
-
-    // The desktop showcase reads its own framebuffer for smoke-test captures.
-    lwjgl(libs.lwjgl.lib)
-    lwjgl(libs.lwjgl.opengl)
-    lwjgl(libs.lwjgl.glfw)
-    testImplementation(libs.lwjgl.glfw)
 }
 application {
     mainClass = "pixzel.demo.ArcDemoKt"
@@ -37,9 +33,16 @@ tasks.register<JavaExec>("preview") {
 
 tasks.register<JavaExec>("graphicsChecks") {
     group = "verification"
-    dependsOn(tasks.testClasses)
-    classpath = sourceSets.test.get().runtimeClasspath
-    mainClass = "pixzel.demo.ArcGraphicsChecks"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "pixzel.demo.ArcDemoKt"
+    args("--smoke")
+}
+
+tasks.register<JavaExec>("vulkanChecks") {
+    group = "verification"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "pixzel.demo.ArcDemoKt"
+    args("--smoke", "--vulkan")
 }
 
 tasks.register<JavaExec>("inputChecks") {

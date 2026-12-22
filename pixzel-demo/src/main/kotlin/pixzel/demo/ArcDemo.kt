@@ -2,6 +2,7 @@ package pixzel.demo
 
 import arc.Application
 import arc.ArcObjectProvider
+import arc.ArcRuntime
 import arc.asset.asRuntimeAsset
 import arc.font.NativeFontProvider
 import arc.gl.OpenGL
@@ -12,9 +13,11 @@ import arc.graphics.DrawerMode
 import arc.graphics.RenderContext
 import arc.graphics.vertex.VertexFormat
 import arc.graphics.vertex.VertexFormatElement
-import arc.input.GlfwInputEngine
 import arc.input.KeyCode
+import arc.input.WindowInputEngine
 import arc.shader.ShaderInstance
+import arc.vk.Vulkan
+import arc.window.defaultWindowDriver
 import pixzel.Ui
 import pixzel.UiSettings
 import pixzel.arc.graphics.ArcImageHandle
@@ -69,6 +72,10 @@ import java.nio.file.Path
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.nanoseconds
 
+private const val BACKGROUND_RED = 0.025f
+private const val BACKGROUND_GREEN = 0.045f
+private const val BACKGROUND_BLUE = 0.08f
+
 fun main(args: Array<String>) {
     val smoke = "--smoke" in args
     val scale = args.firstOrNull { it.startsWith("--scale=") }?.substringAfter('=')?.toFloat() ?: 1f
@@ -77,17 +84,21 @@ fun main(args: Array<String>) {
     require(width > 0 && height > 0)
     ArcObjectProvider.install()
     ArcObjectProvider.bootstrap()
-    OpenGL.preload()
+    val backendName = if ("--vulkan" in args) "vulkan" else "opengl"
+    ArcRuntime.configure {
+        window(defaultWindowDriver("glfw"))
+        graphics(if (backendName == "vulkan") Vulkan else OpenGL)
+    }
     val application = Application.find()
     application.init()
-    application.window.name = "Pixzel · Arc/OpenGL showcase"
+    application.window.name = "Pixzel · Arc/$backendName showcase"
     application.window.resize(width, height)
     if (smoke) application.window.isHidden = true
-    GlfwInputEngine.hook(application.window)
+    val input = WindowInputEngine().apply { hook(application.window) }
     val resources = ResourceScope()
     try {
         val fonts = resources.own(NativeFontProvider.of())
-        val root = Path.of(System.getProperty("pixzel.fonts", "C:\\Users\\kiril\\OneDrive\\Documents\\ChatGPT\\Pixzel\\assets\\fonts"))
+        val root = Path.of(System.getProperty("pixzel.fonts", "../assets/fonts"))
         val latin = fonts.load("noto", Files.readAllBytes(root.resolve("NotoSans-Regular.ttf")))
         val arabic = fonts.load("arabic", Files.readAllBytes(root.resolve("NotoSansArabic-Regular.ttf")))
         val text = ArcTextService.of(listOf(latin, arabic))
@@ -121,6 +132,7 @@ fun main(args: Array<String>) {
         while (!application.window.shouldClose() && (!smoke || frames < 8)) {
             context.beginFrame()
             try {
+                context.clearTarget(BACKGROUND_RED, BACKGROUND_GREEN, BACKGROUND_BLUE, 1f, depth = true)
                 context.setDepth(DepthState(testEnabled = true, writeEnabled = true))
                 context.setCull(CullMode.NONE)
                 context.setBlend(BlendState.DISABLED)
@@ -129,18 +141,18 @@ fun main(args: Array<String>) {
                 val now = System.nanoTime()
                 ui.frame(if (smoke) 16.milliseconds else (now - previous).nanoseconds)
                 previous = now
-                if (smoke && frames == 7) captureShowcase(
-                    application.window.width,
-                    application.window.height,
-                    Path.of("build", "reports", "arc-showcase-$scale-${width}x$height.png")
-                )
                 // Game update/polling uses the masked view after the UI has consumed this frame's events.
-                if (GlfwInputEngine.keyboard.isPressed(KeyCode.KEY_ESCAPE)) break
+                if (input.keyboard.isPressed(KeyCode.KEY_ESCAPE)) break
             } finally {
                 context.endFrame()
             }
+            if (smoke && frames == 7) {
+                val file = "arc-showcase-$backendName-$scale-${width}x$height.png"
+                captureShowcase(application.captureFrame(), Path.of("build", "reports", file))
+            }
             frames++
         }
+        if (smoke) check(frames == 8 && ui.statistics.totalNodes > 0)
         println("Pixzel Arc showcase ran $frames frames; nodes=${ui.statistics.totalNodes}, lastMeasured=${ui.statistics.measuredNodes}")
         // ResourceScope closes in reverse order; close Ui before scene/font resources and native context.
         ui.close()
@@ -148,7 +160,7 @@ fun main(args: Array<String>) {
         try {
             resources.close()
         } finally {
-            GlfwInputEngine.unhook()
+            input.close()
             application.close()
         }
     }

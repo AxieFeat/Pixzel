@@ -8,14 +8,12 @@ A retained Kotlin/JVM UI library for application and game loops, with independen
 | `pixzel-common` | Retained runtime, typed DSL, layout, bindings/animations, standard components and text policies |
 | `pixzel-test` | TestHost, FakeClock, RecordingBackend and limited software raster preview |
 | `pixzel-samples` | External HealthBar, custom skins and text policies through public APIs |
-| `pixzel-arc` | Neutral Arc adapters, always included and backed by Maven dependencies |
-| `pixzel-demo` | Independent preview/benchmarks and Arc/OpenGL showcase/GPU/input checks |
+| `pixzel-arc` | Neutral Arc adapters, compatible with the local Arc feat/vulkan checkout |
+| `pixzel-demo` | Independent preview/benchmarks and Arc OpenGL and Vulkan showcases with GPU and input checks |
 
 ## Setup and build
 
-Arc is resolved from `https://maven.pkg.github.com/AxieFeat/Arc`, as described in Arc's README. GitHub Packages requires authentication even for public packages. Set `GITHUB_ACTOR` and `GITHUB_TOKEN` (with `read:packages`) in the build environment, or put `gpr.user` and `gpr.key` in your user-level `~/.gradle/gradle.properties`. Keep credentials outside the repository.
-
-The shared [version catalog](gradle/libs.versions.toml) pins Kotlin, Arc, LWJGL and JUnit. All six modules are configured on every invocation; there is no checkout-path parameter or alternate demo build script.
+Use a sibling `arc-engine` checkout on `feat/vulkan` or set `arc.dir` in local.properties. The [integration guide](docs/ARC_VULKAN.md) covers path selection and the reverse build from Arc. The shared [version catalog](gradle/libs.versions.toml) pins the development coordinates.
 
 ```powershell
 $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.10'
@@ -30,7 +28,7 @@ $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.10'
 The selected Arc version includes the neutral rendering, input and font APIs required by Pixzel. See [Arc migration and delivery](docs/ARC_MIGRATION.md) for the source history and archived patch bundle.
 
 ```powershell
-.\gradlew.bat :pixzel-arc:build :pixzel-demo:graphicsChecks :pixzel-demo:inputChecks verifyBoundaries
+.\gradlew.bat :pixzel-arc:build :pixzel-demo:graphicsChecks :pixzel-demo:vulkanChecks :pixzel-demo:inputChecks verifyBoundaries
 .\gradlew.bat :pixzel-demo:run
 # Hidden eight-frame run with a framebuffer capture:
 .\gradlew.bat :pixzel-demo:run --args="--smoke --scale=1.25 --width=1100 --height=800"
@@ -38,7 +36,7 @@ The selected Arc version includes the neutral rendering, input and font APIs req
 
 The showcase draws UI over an application scene and includes flat/nine-slice/custom-shape buttons, Cyrillic, adjustable label reveal, text editing, scale/themes/reduced motion, an external animated HealthBar, modal/notifications and a 100,000-item VirtualList. Controls reflow without replacing their state. Use Tab/Shift+Tab, arrow keys and Enter/Space; Ctrl+Home toggles the inspector. Escape dismisses the top overlay before reaching gameplay. Captures go under `pixzel-demo/build/reports`.
 
-`graphicsChecks` performs real OpenGL pixel/readback, exceptional state restoration, batching equivalence, context-generation and 1,000-session cleanup checks. `inputChecks` invokes installed real GLFW callback objects in a controlled fixture; it verifies Unicode commits, ordering, consumed/masked gameplay input and listener cleanup. This is automated native execution, not an OS keyboard/mouse automation claim.
+The OpenGL and Vulkan checks each render eight frames and capture the final one. The input fixture checks pointer delivery, gameplay masking and subscription cleanup through the window queue. See [current checks](docs/ARC_VULKAN.md) and [historical verification](docs/VERIFICATION.md) for their scope.
 
 ## Cristalix-inspired menu
 

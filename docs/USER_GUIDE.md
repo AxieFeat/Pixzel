@@ -6,7 +6,7 @@ The current build uses JDK 21, Kotlin 2.4.10 and Gradle 9.6.1. See [capabilities
 
 ## Build and modules
 
-Configure GitHub Packages credentials as described in the [README](../README.md), then build every module:
+Configure the [local Arc checkout](ARC_VULKAN.md) and run the module checks.
 
 ```powershell
 .\gradlew.bat build verifyBoundaries :pixzel-common:stateChecks :pixzel-common:animationChecks --offline
@@ -15,10 +15,10 @@ Configure GitHub Packages credentials as described in the [README](../README.md)
 
 `--offline` assumes dependencies are already cached; omit it for the initial dependency resolution. The independent demo uses an explicitly limited software preview and deterministic test font. Its PNG is a test artifact, not evidence of production typography.
 
-The adapter and native demo are always present and use the pinned Maven version of Arc:
+The adapter and native demo use the local checkout when configured.
 
 ```powershell
-.\gradlew.bat :pixzel-arc:test :pixzel-demo:graphicsChecks :pixzel-demo:inputChecks --offline
+.\gradlew.bat :pixzel-arc:test :pixzel-demo:graphicsChecks :pixzel-demo:vulkanChecks :pixzel-demo:inputChecks --offline
 .\gradlew.bat :pixzel-demo:run --args="--smoke" --offline
 ```
 

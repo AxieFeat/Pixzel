@@ -1,5 +1,6 @@
 package pixzel.arc.platform
 
+import arc.input.KeyCode
 import arc.window.CursorShape
 import arc.window.FocusEvent
 import arc.window.KeyModifiers
@@ -34,7 +35,7 @@ class ArcUiHost private constructor(private val window: Window) : UiHost {
 
     private var pointer = Vec2.ZERO
     override val capabilities = PlatformCapabilities(clipboard = true, cursorShapes = true, inputMasking = true)
-    override val hostId get() = "arc:${window.handle}"
+    override val hostId = "arc:${System.identityHashCode(window)}"
     override val metrics: HostMetrics
         get() = window.metrics.let {
             HostMetrics(
@@ -48,7 +49,7 @@ class ArcUiHost private constructor(private val window: Window) : UiHost {
 
     override fun subscribe(listener: (InputEvent) -> Boolean): Subscription {
         val lease = window.events.deferAutomaticDelivery()
-        val sub = window.events.subscribe(priority = 100) { source ->
+        val sub = window.events.subscribe(priority = 100) receive@{ source ->
             val time = source.timeNanos.nanoseconds
             val seq = source.sequence
             fun mods(m: KeyModifiers) = Modifiers(m.shift, m.control, m.alt, m.meta)
@@ -69,7 +70,7 @@ class ArcUiHost private constructor(private val window: Window) : UiHost {
                 is PointerButton -> PointerEvent(
                     if (source.action == ArcKeyAction.RELEASE) PointerAction.UP else PointerAction.DOWN,
                     Vec2(source.x.toFloat(), source.y.toFloat()),
-                    source.button,
+                    buttons.indexOf(source.button).takeIf { it >= 0 } ?: return@receive false,
                     modifiers = mods(source.modifiers),
                     sequence = seq,
                     timestamp = time,
@@ -85,7 +86,7 @@ class ArcUiHost private constructor(private val window: Window) : UiHost {
                 )
 
                 is KeyboardEvent -> KeyEvent(
-                    Key.entries.first { it.name == source.symbol.name }, when (source.action) {
+                    Key.entries.firstOrNull { it.name == source.symbol.name } ?: Key.UNKNOWN, when (source.action) {
                         ArcKeyAction.PRESS -> PixzelKeyAction.DOWN
                         ArcKeyAction.REPEAT -> PixzelKeyAction.REPEAT
                         ArcKeyAction.RELEASE -> PixzelKeyAction.UP
@@ -118,6 +119,12 @@ class ArcUiHost private constructor(private val window: Window) : UiHost {
     override fun maskHeldInput() = runCatching { window.events.maskAll(priority = 100) }
 
     companion object {
+
+        // Window events carry stable Arc IDs. Pixzel components use zero-based button indices.
+        private val buttons = intArrayOf(
+            KeyCode.MOUSE_LEFT.id, KeyCode.MOUSE_RIGHT.id, KeyCode.MOUSE_MIDDLE.id,
+            KeyCode.MOUSE_BACK.id, KeyCode.MOUSE_FORWARD.id, KeyCode.MOUSE_6.id, KeyCode.MOUSE_7.id, KeyCode.MOUSE_8.id
+        )
 
         fun of(window: Window): ArcUiHost = ArcUiHost(window)
     }

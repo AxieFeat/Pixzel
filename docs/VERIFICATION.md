@@ -1,4 +1,6 @@
-# Final verification record
+# Historical verification record
+
+For the current Arc feat/vulkan integration and checks, see [the integration guide](ARC_VULKAN.md).
 
 Verified on 2026-10-24, Windows 11, Ryzen 7 7800X3D, Oracle JDK 21.0.10, Kotlin 2.4.10, Gradle 9.6.1, LWJGL 3.4.2 and NVIDIA GeForce RTX 4060 Ti / driver 617.42. The native fixtures requested desktop OpenGL 4.1. Tests ran against the shared integrated sources, with separately owned workstreams and independent source review before final integration.
 

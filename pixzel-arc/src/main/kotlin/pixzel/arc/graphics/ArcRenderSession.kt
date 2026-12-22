@@ -20,7 +20,7 @@ import arc.graphics.vertex.VertexFormatElement
 import arc.shader.ShaderInstance
 import arc.shader.ShaderSettings
 import arc.texture.Texture
-import org.joml.Vector2f
+import korlibs.math.geom.Vector2F
 import pixzel.arc.text.ArcTextService
 import pixzel.graphics.BackendCapabilities
 import pixzel.graphics.BeginGroup
@@ -70,13 +70,15 @@ private data class SolidPart(val key: SolidPartKey, val points: FloatArray)
 class ArcRenderSession internal constructor(
     private val context: RenderContext,
     private val text: ArcTextService,
-    private val supersampling: Int,
+    options: ArcUiOptions,
     private val customRenderers: ArcCustomRenderers,
     private val capabilities: BackendCapabilities,
-    private val targetBudgetBytes: Long,
-    private val meshBudgetBytes: Long,
 ) : RenderSession, RenderMetricsProvider {
 
+    private val supersampling = options.supersampling
+    private val embedded = options.embedded
+    private val targetBudgetBytes = options.targetBudgetBytes
+    private val meshBudgetBytes = options.meshBudgetBytes
     private val owner = Thread.currentThread()
     private val generation = context.resourceGeneration
     private var closed = false
@@ -84,10 +86,8 @@ class ArcRenderSession internal constructor(
     private val shader: ShaderInstance
     private val material: ArcMaterial
     private val format: VertexFormat
-    private val coloredFormat: VertexFormat
     private val nearest = lazy { context.createSampler(TextureSampling.NEAREST) }
     private val linear = lazy { context.createSampler(TextureSampling.LINEAR) }
-    private val vector = Vector2f()
 
     private val meshes = ArcGeometryCache(meshBudgetBytes)
     private val solidParts = mutableListOf<SolidPart>()
@@ -111,7 +111,7 @@ class ArcRenderSession internal constructor(
     private var uploads = 0L
     private var vertices = 0
     private var textureSwitches = 0
-    private var lastTexture = -1
+    private var lastTexture: Texture? = null
     private var customMetricsUnknown = false
     override var renderMetrics = RenderMetrics()
         private set
@@ -120,15 +120,14 @@ class ArcRenderSession internal constructor(
 
     init {
         context.beginScopedPass(setOf(0)).use {
-            shader = ShaderInstance.of(RuntimeAsset.from(ArcMaterial.VERTEX), RuntimeAsset.from(ArcMaterial.FRAGMENT), ShaderSettings.of())
+            shader = ShaderInstance.of(source(ArcMaterial.VERTEX), source(ArcMaterial.FRAGMENT), ShaderSettings.of())
             try {
                 shader.compileShaders()
                 material = ArcMaterial(context, shader) { texture, sampling ->
                     bindTexture(texture)
                     context.bindSampler(if (sampling == Sampling.LINEAR) linear.value else nearest.value)
                 }
-                format = VertexFormat.builder().add(VertexFormatElement.POSITION).add(VertexFormatElement.UV).build()
-                coloredFormat =
+                format =
                     VertexFormat.builder().add(VertexFormatElement.POSITION).add(VertexFormatElement.UV).add(VertexFormatElement.COLOR).build()
             } catch (failure: Throwable) {
                 shader.cleanup()
@@ -136,6 +135,10 @@ class ArcRenderSession internal constructor(
             }
         }
     }
+
+    private fun source(code: String) = RuntimeAsset.from(
+        if (embedded) code.replace("#version 410 core", "#version 300 es\nprecision highp float;\nprecision highp int;") else code
+    )
 
     override fun submit(frame: FrameInfo, commands: List<DrawCommand>) {
         checkOwner()
@@ -153,7 +156,7 @@ class ArcRenderSession internal constructor(
         uploads = 0
         vertices = 0
         textureSwitches = 0
-        lastTexture = -1
+        lastTexture = null
         customMetricsUnknown = false
         stack.clear()
         groups.clear()
@@ -365,8 +368,8 @@ class ArcRenderSession internal constructor(
         try {
             val key = SolidBatchKey(solidParts.map { it.key })
             val buffer = meshes[key] ?: run {
-                require(solidVertices.toLong() * coloredFormat.nextOffset <= meshBudgetBytes) { "Solid batch exceeds its $meshBudgetBytes-byte mesh budget" }
-                val gpu = DrawBuffer.of(DrawerMode.TRIANGLES, coloredFormat, Math.multiplyExact(solidVertices, 6)).use { cpu ->
+                require(solidVertices.toLong() * format.nextOffset <= meshBudgetBytes) { "Solid batch exceeds its $meshBudgetBytes-byte mesh budget" }
+                val gpu = DrawBuffer.of(DrawerMode.TRIANGLES, format, Math.multiplyExact(solidVertices, 6)).use { cpu ->
                     solidParts.forEach { part ->
                         val matrix = part.key.transform
                         val color = part.key.color
@@ -396,8 +399,8 @@ class ArcRenderSession internal constructor(
 
     private fun buildMesh(vertices: List<Pair<Vec2, Vec2>>): VertexBuffer {
         require(vertices.size.toLong() * format.nextOffset <= meshBudgetBytes) { "Mesh exceeds its $meshBudgetBytes-byte budget" }
-        val result = DrawBuffer.of(DrawerMode.TRIANGLES, format, Math.multiplyExact(vertices.size, 5)).use { buffer ->
-            vertices.forEach { (p, uv) -> buffer.addVertex(p.x, p.y, 0f).setTexture(uv.x, uv.y) }
+        val result = DrawBuffer.of(DrawerMode.TRIANGLES, format, Math.multiplyExact(vertices.size, 6)).use { buffer ->
+            vertices.forEach { (p, uv) -> buffer.addVertex(p.x, p.y, 0f).setTexture(uv.x, uv.y).setColor(255, 255, 255, 255) }
             buffer.build()
         }
         uploads += result.activeBytes
@@ -415,9 +418,9 @@ class ArcRenderSession internal constructor(
     }
 
     private fun bindTexture(texture: Texture) {
-        if (texture.id != lastTexture) {
+        if (texture !== lastTexture) {
             textureSwitches++
-            lastTexture = texture.id
+            lastTexture = texture
         }
         context.bindTexture(texture)
     }
@@ -492,12 +495,11 @@ class ArcRenderSession internal constructor(
                 )
             )
         }
-        prepare(Solid(tint))
+        material.bind(frame!!.logicalSize, transform)
         shader.setUniform("paintMode", 3)
         setColor("baseColor", tint, opacity)
         shader.setUniform("imagePremultiplied", premultiplied)
-        shader.setUniform("imageTexture", 0)
-        shader.setUniform("blurStep", vector.set(blur.x, blur.y))
+        shader.setUniform("blurStep", Vector2F(blur.x, blur.y))
         bindTexture(texture)
         context.bindSampler(if (sampling == Sampling.LINEAR) linear.value else nearest.value)
         draw(buffer)
@@ -655,6 +657,7 @@ class ArcRenderSession internal constructor(
         effectTargets.clear()
         if (nearest.isInitialized()) release(nearest.value::cleanup)
         if (linear.isInitialized()) release(linear.value::cleanup)
+        release(material::close)
         release(shader::cleanup)
         statistics = ArcRenderStatistics()
         renderMetrics = RenderMetrics(0, 0, 0, 0, 0, 0, 0)

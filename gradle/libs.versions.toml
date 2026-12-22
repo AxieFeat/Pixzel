@@ -1,8 +1,8 @@
 [versions]
 
 kotlin = "2.4.10"
-arc = "c7bd861"
-lwjgl = "3.4.2"
+arc = "9507184-optimization"
+lwjgl = "3.4.3"
 junit = "6.0.0"
 detekt = "1.23.8"
 
@@ -11,8 +11,10 @@ detekt = "1.23.8"
 arc-core = { module = "arc.engine:arc-core", version.ref = "arc" }
 arc-input-core = { module = "arc.engine:arc-input-core", version.ref = "arc" }
 arc-font-core = { module = "arc.engine:arc-font-core", version.ref = "arc" }
+arc-glfw = { module = "arc.engine:arc-glfw", version.ref = "arc" }
+arc-vulkan = { module = "arc.engine:arc-vulkan", version.ref = "arc" }
+arc-input-common = { module = "arc.engine:arc-input-common", version.ref = "arc" }
 arc-opengl = { module = "arc.engine:arc-opengl", version.ref = "arc" }
-arc-input-glfw = { module = "arc.engine:arc-input-glfw", version.ref = "arc" }
 arc-font-native = { module = "arc.engine:arc-font-native", version.ref = "arc" }
 
 lwjgl-lib = { module = "org.lwjgl:lwjgl", version.ref = "lwjgl" }

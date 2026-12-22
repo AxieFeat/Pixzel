@@ -11,17 +11,15 @@ import pixzel.graphics.TextRenderMode
 import pixzel.graphics.UiBackend
 
 /**
- * OpenGL-4.1-compatible rendering through Arc's neutral graphics contracts. Arc bootstrap selects the backend.
+ * Rendering through Arc's neutral graphics contracts. Arc bootstrap selects the backend.
  * One reusable UI composition target owns stencil; positioned Surfaces do not allocate targets.
  * Two-times supersampling antialiases tessellated path/clip edges. Intermediate textures use premultiplied alpha.
  */
 class ArcUiBackend private constructor(
     private val context: RenderContext,
     private val text: ArcTextService,
-    private val supersampling: Int,
+    private val options: ArcUiOptions,
     private val customRenderers: ArcCustomRenderers,
-    private val targetBudgetBytes: Long,
-    private val meshBudgetBytes: Long,
 ) : UiBackend {
 
     override val resourceGeneration get() = context.resourceGeneration
@@ -39,23 +37,34 @@ class ArcUiBackend private constructor(
         )
 
     init {
-        require(supersampling in 1..4)
-        require(targetBudgetBytes > 0)
-        require(meshBudgetBytes > 0)
         require(context.capabilities.let { it.scopedPass && it.typedState && it.renderTargets && it.stencilMasks }) {
             "Arc UI requires scoped passes, typed state, owned render targets and stencil masks"
         }
     }
 
     override fun openSession(): RenderSession =
-        ArcRenderSession(context, text, supersampling, customRenderers, capabilities, targetBudgetBytes, meshBudgetBytes)
+        ArcRenderSession(context, text, options, customRenderers, capabilities)
 
     companion object {
 
         fun of(
+            context: RenderContext, text: ArcTextService, options: ArcUiOptions,
+            customRenderers: ArcCustomRenderers = ArcCustomRenderers.EMPTY,
+        ) = ArcUiBackend(context, text, options, customRenderers)
+
+        // Preserve the published six-argument factory and its default-argument bridge for existing callers.
+        @Suppress("LongParameterList")
+        fun of(
             context: RenderContext, text: ArcTextService, supersampling: Int = 2, customRenderers: ArcCustomRenderers = ArcCustomRenderers.EMPTY,
-            targetBudgetBytes: Long = 512L * 1024 * 1024, meshBudgetBytes: Long = 32L * 1024 * 1024
-        ) = ArcUiBackend(context, text, supersampling, customRenderers, targetBudgetBytes, meshBudgetBytes)
+            targetBudgetBytes: Long = DEFAULT_TARGET_BYTES, meshBudgetBytes: Long = DEFAULT_MESH_BYTES
+        ): ArcUiBackend {
+            val options = ArcUiOptions(
+                supersampling = supersampling,
+                targetBudgetBytes = targetBudgetBytes,
+                meshBudgetBytes = meshBudgetBytes
+            )
+            return of(context, text, options, customRenderers)
+        }
     }
 }
 

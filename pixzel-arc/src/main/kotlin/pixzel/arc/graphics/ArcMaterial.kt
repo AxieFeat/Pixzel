@@ -2,10 +2,11 @@ package pixzel.arc.graphics
 
 import arc.graphics.RenderContext
 import arc.shader.ShaderInstance
+import arc.shader.UniformBuffer
 import arc.texture.Texture
-import org.joml.Matrix4f
-import org.joml.Vector2f
-import org.joml.Vector4f
+import korlibs.math.geom.Matrix4
+import korlibs.math.geom.Vector2F
+import korlibs.math.geom.Vector4F
 import pixzel.graphics.Brush
 import pixzel.graphics.Color
 import pixzel.graphics.ColorStop
@@ -14,9 +15,8 @@ import pixzel.graphics.LinearGradient
 import pixzel.graphics.RadialGradient
 import pixzel.graphics.Sampling
 import pixzel.graphics.Solid
-import pixzel.surface.Transform
 import pixzel.surface.Size
-
+import pixzel.surface.Transform
 
 /**
  * Maps independent brushes to shader uniforms; textures and the program remain session-owned.
@@ -25,19 +25,41 @@ internal class ArcMaterial(
     private val context: RenderContext,
     private val shader: ShaderInstance,
     private val bindImage: (Texture, Sampling) -> Unit,
-) {
+) : AutoCloseable {
 
-    private val matrix = Matrix4f()
-    private val vector = Vector2f()
-    private val colorVector = Vector4f()
+    private val white = lazy { context.createRgbaTexture(1, 1, byteArrayOf(-1, -1, -1, -1)) }
+    private val gradient = UniformBuffer.of(MAX_STOPS * STOP_BYTES)
+
+    private fun Transform.matrix() = Matrix4.fromRows(
+        a, c, 0f, tx,
+        b, d, 0f, ty,
+        0f, 0f, 1f, 0f,
+        0f, 0f, 0f, 1f
+    )
+
+    override fun close() {
+        if (white.isInitialized()) white.value.cleanup()
+        gradient.close()
+    }
+
+    fun bind(viewport: Size, transform: Transform) {
+        context.bindShader(shader)
+        shader.setUniform("viewportSize", Vector2F(viewport.width, viewport.height))
+        shader.uploadUniformBuffer("Gradient", gradient)
+        shader.setUniform("uiTransform", transform.matrix())
+        shader.setUniform("blurStep", Vector2F(0f, 0f))
+        shader.setUniform("vertexColors", false)
+        shader.setUniform("imageTexture", 0)
+    }
 
     fun prepare(brush: Brush, viewport: Size, transform: Transform) {
-        context.bindShader(shader)
-        shader.setUniform("viewportSize", vector.set(viewport.width, viewport.height))
-        matrix.identity().m00(transform.a).m01(transform.b).m10(transform.c).m11(transform.d).m30(transform.tx).m31(transform.ty)
-        shader.setUniform("uiTransform", matrix)
-        shader.setUniform("blurStep", vector.set(0f, 0f))
-        shader.setUniform("vertexColors", false)
+        bind(viewport, transform)
+
+        // All descriptors must be valid even when paintMode only reads vertex colors.
+        if (brush !is ImageBrush) {
+            bindImage(white.value, Sampling.NEAREST)
+        }
+
         when (brush) {
             is Solid -> {
                 shader.setUniform("paintMode", 0)
@@ -46,14 +68,14 @@ internal class ArcMaterial(
 
             is LinearGradient -> {
                 shader.setUniform("paintMode", 1)
-                shader.setUniform("gradientFrom", vector.set(brush.from.x, brush.from.y))
-                shader.setUniform("gradientTo", vector.set(brush.to.x, brush.to.y))
+                shader.setUniform("gradientFrom", Vector2F(brush.from.x, brush.from.y))
+                shader.setUniform("gradientTo", Vector2F(brush.to.x, brush.to.y))
                 stops(brush.stops)
             }
 
             is RadialGradient -> {
                 shader.setUniform("paintMode", 2)
-                shader.setUniform("gradientFrom", vector.set(brush.center.x, brush.center.y))
+                shader.setUniform("gradientFrom", Vector2F(brush.center.x, brush.center.y))
                 shader.setUniform("gradientRadius", brush.radius)
                 stops(brush.stops)
             }
@@ -66,18 +88,17 @@ internal class ArcMaterial(
                 setColor("baseColor", Color.WHITE)
                 shader.setUniform(
                     "brushMapping",
-                    matrix.identity().m00(inverse.a).m01(inverse.b).m10(inverse.c).m11(inverse.d).m30(inverse.tx).m31(inverse.ty)
+                    inverse.matrix()
                 )
-                shader.setUniform("brushImageSize", vector.set(image.size.width, image.size.height))
+                shader.setUniform("brushImageSize", Vector2F(image.size.width, image.size.height))
                 shader.setUniform(
-                    "brushSource", colorVector.set(
+                    "brushSource", Vector4F(
                         brush.source.x / image.size.width, brush.source.y / image.size.height,
                         brush.source.width / image.size.width, brush.source.height / image.size.height
                     )
                 )
                 shader.setUniform("brushFlip", image.flipVertically)
                 shader.setUniform("imagePremultiplied", image.premultiplied)
-                shader.setUniform("imageTexture", 0)
                 bindImage(image.resolve(context), brush.sampling)
             }
 
@@ -86,20 +107,30 @@ internal class ArcMaterial(
     }
 
     private fun stops(stops: List<ColorStop>) {
-        require(stops.size <= 64) { "Arc gradient supports up to 64 color stops" }
+        require(stops.size <= MAX_STOPS) { "Arc gradient supports up to 64 color stops" }
         require(stops.zipWithNext().all { it.first.offset <= it.second.offset }) { "Gradient stops must be ordered" }
         shader.setUniform("stopCount", stops.size)
-        stops.forEachIndexed { index, stop ->
-            shader.setUniform("stopPosition[$index]", stop.offset)
-            setColor("stopColor[$index]", stop.color)
+        gradient.update(stops.size * STOP_BYTES) {
+            for (stop in stops) {
+                val color = stop.color
+                writeFloat(color.red / 255f)
+                writeFloat(color.green / 255f)
+                writeFloat(color.blue / 255f)
+                writeFloat(color.alpha / 255f)
+                writeFloat(stop.offset)
+                repeat(3) { writeFloat(0f) }
+            }
         }
     }
 
     fun setColor(name: String, color: Color, opacity: Float = 1f) {
-        shader.setUniform(name, colorVector.set(color.red / 255f, color.green / 255f, color.blue / 255f, color.alpha / 255f * opacity))
+        shader.setUniform(name, Vector4F(color.red / 255f, color.green / 255f, color.blue / 255f, color.alpha / 255f * opacity))
     }
 
     companion object {
+
+        private const val MAX_STOPS = 64
+        private const val STOP_BYTES = 8 * Float.SIZE_BYTES
 
         val VERTEX = """
             #version 410 core
@@ -114,8 +145,8 @@ internal class ArcMaterial(
             void main() {
                 vec4 p = uiTransform * vec4(position, 1);
                 gl_Position = vec4(
-                    p.x * 2 / viewportSize.x - 1,
-                    1 - p.y * 2 / viewportSize.y,
+                    p.x * 2.0 / viewportSize.x - 1.0,
+                    1.0 - p.y * 2.0 / viewportSize.y,
                     0,
                     1
                 );
@@ -135,8 +166,8 @@ internal class ArcMaterial(
             uniform vec2 gradientTo;
             uniform float gradientRadius;
             uniform int stopCount;
-            uniform float stopPosition[64];
-            uniform vec4 stopColor[64];
+            struct Stop { vec4 color; vec4 position; };
+            layout(std140) uniform Gradient { Stop stops[64]; };
             uniform sampler2D imageTexture;
             uniform bool imagePremultiplied;
             uniform vec2 blurStep;
@@ -146,19 +177,19 @@ internal class ArcMaterial(
             uniform bool brushFlip;
 
             vec4 gradient(float t) {
-                vec4 c = stopColor[0];
+                vec4 c = stops[0].color;
 
                 for (int i = 1; i < stopCount; i++) {
-                    if (t <= stopPosition[i]) {
-                        float span = stopPosition[i] - stopPosition[i - 1];
+                    if (t <= stops[i].position.x) {
+                        float span = stops[i].position.x - stops[i - 1].position.x;
                         return mix(
-                            stopColor[i - 1],
-                            stopColor[i],
-                            span > 0 ? clamp((t - stopPosition[i - 1]) / span, 0, 1) : 1
+                            stops[i - 1].color,
+                            stops[i].color,
+                            span > 0.0 ? clamp((t - stops[i - 1].position.x) / span, 0.0, 1.0) : 1.0
                         );
                     }
 
-                    c = stopColor[i];
+                    c = stops[i].color;
                 }
 
                 return c;
@@ -178,17 +209,17 @@ internal class ArcMaterial(
                         );
 
                         if (brushFlip)
-                            uv.y = 1 - uv.y;
+                            uv.y = 1.0 - uv.y;
                     }
 
                     vec4 c = texture(imageTexture, uv);
 
-                    if (dot(blurStep, blurStep) > 0) {
+                    if (dot(blurStep, blurStep) > 0.0) {
                         c *= 0.2270270270;
                         c += (texture(imageTexture, uv + blurStep) + texture(imageTexture, uv - blurStep)) * 0.1945945946;
-                        c += (texture(imageTexture, uv + 2 * blurStep) + texture(imageTexture, uv - 2 * blurStep)) * 0.1216216216;
-                        c += (texture(imageTexture, uv + 3 * blurStep) + texture(imageTexture, uv - 3 * blurStep)) * 0.0540540541;
-                        c += (texture(imageTexture, uv + 4 * blurStep) + texture(imageTexture, uv - 4 * blurStep)) * 0.0162162162;
+                        c += (texture(imageTexture, uv + 2.0 * blurStep) + texture(imageTexture, uv - 2.0 * blurStep)) * 0.1216216216;
+                        c += (texture(imageTexture, uv + 3.0 * blurStep) + texture(imageTexture, uv - 3.0 * blurStep)) * 0.0540540541;
+                        c += (texture(imageTexture, uv + 4.0 * blurStep) + texture(imageTexture, uv - 4.0 * blurStep)) * 0.0162162162;
                     }
 
                     result = vec4(
@@ -203,11 +234,11 @@ internal class ArcMaterial(
                 if (paintMode == 1) {
                     vec2 d = gradientTo - gradientFrom;
                     float q = dot(d, d);
-                    c = gradient(q > 0 ? clamp(dot(localPoint - gradientFrom, d) / q, 0, 1) : 0);
+                    c = gradient(q > 0.0 ? clamp(dot(localPoint - gradientFrom, d) / q, 0.0, 1.0) : 0.0);
                 }
 
                 if (paintMode == 2)
-                    c = gradient(clamp(length(localPoint - gradientFrom) / gradientRadius, 0, 1));
+                    c = gradient(clamp(length(localPoint - gradientFrom) / gradientRadius, 0.0, 1.0));
 
                 result = vec4(c.rgb * c.a, c.a);
             }

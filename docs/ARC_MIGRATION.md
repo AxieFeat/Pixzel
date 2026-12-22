@@ -1,8 +1,10 @@
 # Arc changes and separate delivery
 
-The Arc work starts from commit `419619a2ec7147e76d9b696af823d0ecdeb3e684`. Pixzel remains a separate Gradle build and resolves Arc from GitHub Packages, following Arc's README. All modules are always included; there is no composite-build parameter. The version catalog pins the integrated Arc release from [Arc's `master` branch](https://github.com/AxieFeat/Arc/tree/master). [Pixzel's `dev` branch](https://github.com/AxieFeat/Pixzel/tree/dev) preserves the original repository history.
+Current development uses the local Arc feat/vulkan checkout. See the [integration guide](ARC_VULKAN.md) for setup and run commands.
 
-The bundle below is a historical snapshot of `e5d04a8`, before the later readability and publication fixes. It remains available for reconstructing that exact source version. Current development uses the Maven artifacts and does not require applying the bundle.
+## Historical patch bundle
+
+The original work started at commit 419619a2ec7147e76d9b696af823d0ecdeb3e684. The bundle below reconstructs e5d04a8 and is independent of the current source checkout.
 
 The Arc changes provide neutral scoped graphics/state/targets/samplers/context generations, safe active-byte streaming and cleanup, window/input event contracts, and the native FreeType/HarfBuzz font provider. Arc runtime contracts contain no Pixzel component/UI types. The original untracked `.idea/` files and `backend/render/arc-vulkan/src/main/kotlin/arc/vk/vk.kt` are excluded and remain untouched.
 
