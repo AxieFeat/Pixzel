@@ -6,16 +6,11 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
-plugins {
-    id("pixzel.testing")
-    `java-library`
-}
-
 /**
  * Convention plugin for publishing library modules to GitHub Packages.
  *
- * The GitHub Actions workflow provides GITHUB_SHA, GITHUB_ACTOR and GITHUB_TOKEN.
- * For local publishing, -PpublishingVersion, -Pgpr.user and -Pgpr.key can be used.
+ * The workflow provides PUBLISHING_VERSION and PUBLISHING_CHANNEL, along with credentials.
+ * For local publishing, -PpublishingVersion, -Preposilite.channel, -Pgpr.user and -Pgpr.key can be used.
  *
  * It will be skipped, if `skipPublishing` property is set to "true".
  */
@@ -23,15 +18,16 @@ if (!isPublishingSkipped()) {
     pluginManager.apply("maven-publish")
 
     val publishingVersion = providers.gradleProperty("publishingVersion")
+        .orElse(providers.environmentVariable("PUBLISHING_VERSION"))
         .orElse(providers.environmentVariable("GITHUB_SHA").map { it.take(7) })
         .orElse(providers.provider { shortGitCommitHash(rootProject.layout.projectDirectory.asFile) ?: version.toString() })
 
-    // Keep project dependencies and published coordinates on the same commit version.
+    // Project dependencies must use the same version as their published artifacts.
     version = publishingVersion.get()
 
     val githubRepository = providers.gradleProperty("githubRepository")
         .orElse(providers.environmentVariable("GITHUB_REPOSITORY"))
-        .orElse("AxieFeat/Pixzel")
+        .orElse("AxieFeat/${rootProject.name}")
 
     val githubActor = providers.gradleProperty("gpr.user")
         .orElse(providers.environmentVariable("GITHUB_ACTOR"))
@@ -40,32 +36,63 @@ if (!isPublishingSkipped()) {
     val githubToken = providers.gradleProperty("gpr.key")
         .orElse(providers.environmentVariable("GITHUB_TOKEN"))
 
-    extensions.configure<JavaPluginExtension> {
-        withSourcesJar()
+    val reposiliteChannel = providers.gradleProperty("reposilite.channel")
+        .orElse(providers.environmentVariable("PUBLISHING_CHANNEL"))
+        .orElse("snapshots")
+        .map { channel ->
+            require(channel == "snapshots" || channel == "releases") {
+                "Invalid Reposilite channel '$channel': expected snapshots or releases"
+            }
+            channel
+        }
+
+    val reposiliteUrl = providers.gradleProperty("reposilite.url")
+        .orElse(providers.environmentVariable("REPOSILITE_URL"))
+        .orElse(reposiliteChannel.map { "https://repo.arial.su/$it" })
+
+    val reposiliteUsername = providers.gradleProperty("reposilite.user")
+        .orElse(providers.environmentVariable("REPOSILITE_USERNAME"))
+
+    val reposiliteToken = providers.gradleProperty("reposilite.token")
+        .orElse(providers.environmentVariable("REPOSILITE_TOKEN"))
+
+    if (!pluginManager.hasPlugin("org.jetbrains.kotlin.multiplatform")) {
+        extensions.configure<JavaPluginExtension> {
+            withSourcesJar()
+        }
     }
 
     extensions.configure<PublishingExtension> {
-        publications {
-            create<MavenPublication>("maven") {
-                groupId = rootProject.group.toString()
-                artifactId = project.name
-                version = project.version.toString()
+        if (!pluginManager.hasPlugin("org.jetbrains.kotlin.multiplatform")) {
+            publications {
+                create<MavenPublication>("maven") {
+                    groupId = rootProject.group.toString()
+                    artifactId = project.name
+                    version = project.version.toString()
 
-                from(project.components.getByName("java"))
+                    from(project.components.getByName("java"))
+                }
             }
         }
 
         repositories {
             maven {
-                name = "localArtifacts"
-                url = uri(rootProject.layout.buildDirectory.dir("repository"))
-            }
-            maven {
                 name = "GitHubPackages"
                 url = uri("https://maven.pkg.github.com/${githubRepository.get()}")
+
                 credentials {
                     username = githubActor.orNull
                     password = githubToken.orNull
+                }
+            }
+
+            maven {
+                name = "Reposilite"
+                url = uri(reposiliteUrl.get())
+
+                credentials {
+                    username = reposiliteUsername.orNull
+                    password = reposiliteToken.orNull
                 }
             }
         }
