@@ -1,13 +1,15 @@
 plugins {
     id("pixzel.publishing")
+    id("pixzel.testing")
     id("pixzel.detekt")
 }
 
 dependencies {
     api(projects.pixzelCore)
-    api(libs.arc.core)
-    api(libs.arc.input.core)
-    api(libs.arc.font.core)
+
+    compileOnly(libs.arc.core)
+    compileOnly(libs.arc.input.core)
+    compileOnly(libs.arc.font.core)
 
     testImplementation(libs.arc.font.native)
 }
