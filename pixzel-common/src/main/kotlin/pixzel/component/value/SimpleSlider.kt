@@ -90,7 +90,9 @@ internal class SimpleSlider(id: String) : SimpleRangedElement(id), Slider {
 
                 stopDrag()
             }
-            PointerAction.ENTER, PointerAction.LEAVE -> return
+            PointerAction.ENTER, PointerAction.LEAVE -> {
+                return
+            }
         }
 
         event.consume()

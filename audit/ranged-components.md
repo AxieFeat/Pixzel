@@ -22,5 +22,8 @@ binary names. Java code or reflection that depended on these implementation clas
    classpath. All six passed: slider range and explicit endpoints; drag, keyboard and capture loss;
    progress paint and reduced motion; checkbox/toggle; radio navigation; reentrant radio selection.
 
-These are isolated compiler and runtime checks, not a full Gradle build, Detekt result, GPU run or
+A separate source-only Detekt 1.23.8 run used `--build-upon-default-config --config config/detekt.yml`
+and the existing module baseline, restricted to the three range files and `DefaultComponents.kt`.
+It found a mixed-brace pointer-event branch; after fixing it the same command exited 0 with no
+findings. This was not a full Gradle build, type-resolved lint of every module, GPU run, or
 compatibility claim for code that imports internals.
