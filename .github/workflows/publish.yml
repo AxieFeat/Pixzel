@@ -39,11 +39,20 @@ jobs:
         run: ./gradlew --version
 
       - name: Detekt
+        if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/test/public-arc-consumption') }}
         run: ./gradlew detekt
+
+      - name: Check verification workflow routing
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/test/public-arc-consumption' }}
+        run: node --test .github/scripts/public-consumption-workflow.test.mjs
+
+      - name: Public Arc boundary checks
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/test/public-arc-consumption' }}
+        run: ./gradlew check verifyBoundaries --no-daemon --stacktrace
 
   publish:
     needs: detekt
-    if: ${{ github.event.deleted != true && (github.event_name == 'workflow_dispatch' || github.ref_type != 'tag' || (github.event.created == true && startsWith(github.ref_name, 'v'))) }}
+    if: ${{ github.event.deleted != true && !(github.event_name == 'push' && github.ref == 'refs/heads/test/public-arc-consumption') && (github.event_name == 'workflow_dispatch' || github.ref_type != 'tag' || (github.event.created == true && startsWith(github.ref_name, 'v'))) }}
     runs-on: ubuntu-latest
 
     permissions:
