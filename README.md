@@ -8,12 +8,12 @@ A retained Kotlin/JVM UI library for application and game loops, with independen
 | `pixzel-common` | Retained runtime, typed DSL, layout, bindings/animations, standard components and text policies |
 | `pixzel-test` | TestHost, FakeClock, RecordingBackend and limited software raster preview |
 | `pixzel-samples` | External HealthBar, custom skins and text policies through public APIs |
-| `pixzel-arc` | Neutral Arc adapters, compatible with the local Arc feat/vulkan checkout |
+| `pixzel-arc` | Neutral adapters using the published Arc contracts |
 | `pixzel-demo` | Independent preview/benchmarks and Arc OpenGL and Vulkan showcases with GPU and input checks |
 
 ## Setup and build
 
-Use a sibling `arc-engine` checkout on `feat/vulkan` or set `arc.dir` in local.properties. The [integration guide](docs/ARC_VULKAN.md) covers path selection and the reverse build from Arc. The shared [version catalog](gradle/libs.versions.toml) pins the development coordinates.
+The [version catalog](gradle/libs.versions.toml) selects the published Arc modules; [root settings](settings.gradle.kts) define their repositories. No sibling Arc checkout is required. See the [Arc consumption policy](docs/ARC_CONSUMPTION.md) for what the adapter, tests and desktop demo may use.
 
 ```powershell
 $env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.10'
@@ -36,7 +36,7 @@ The selected Arc version includes the neutral rendering, input and font APIs req
 
 The showcase draws UI over an application scene and includes flat/nine-slice/custom-shape buttons, Cyrillic, adjustable label reveal, text editing, scale/themes/reduced motion, an external animated HealthBar, modal/notifications and a 100,000-item VirtualList. Controls reflow without replacing their state. Use Tab/Shift+Tab, arrow keys and Enter/Space; Ctrl+Home toggles the inspector. Escape dismisses the top overlay before reaching gameplay. Captures go under `pixzel-demo/build/reports`.
 
-The OpenGL and Vulkan checks each render eight frames and capture the final one. The input fixture checks pointer delivery, gameplay masking and subscription cleanup through the window queue. See [current checks](docs/ARC_VULKAN.md) and [historical verification](docs/VERIFICATION.md) for their scope.
+The OpenGL and Vulkan checks each render eight frames and capture the final one. The input fixture checks pointer delivery, gameplay masking and subscription cleanup through the window queue. See [the headless boundary checks](docs/ARC_CONSUMPTION.md) and [historical graphics verification](docs/VERIFICATION.md) for their distinct scopes.
 
 ## Cristalix-inspired menu
 
@@ -75,6 +75,7 @@ The runtime-tested production adapter is desktop OpenGL 4.1 on Windows. Arc GLES
 ## Documentation
 
 - [User guide and public examples](docs/USER_GUIDE.md)
+- [Arc dependency boundaries](docs/ARC_CONSUMPTION.md) and [ranged component contracts](docs/RANGED_COMPONENTS.md)
 - [Architecture, ownership and decisions](docs/ARCHITECTURE.md)
 - [Arc renderer](docs/ARC_GRAPHICS.md), [Arc migration/delivery](docs/ARC_MIGRATION.md)
 - [Requirement coverage and verification](docs/REQUIREMENTS_STATUS.md)

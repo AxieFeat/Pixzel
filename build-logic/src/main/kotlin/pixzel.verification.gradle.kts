@@ -1,32 +1,9 @@
+import pixzel.verification.BoundaryTasks
+
 /**
- * Checks source boundaries and the project's multiline KDoc convention.
+ * Checks public Arc consumption and the project's multiline KDoc convention.
  */
-val verifyBoundaries = tasks.register("verifyBoundaries") {
-    group = "verification"
-    description = "Checks independent layers and the neutral Arc adapter for forbidden imports."
-
-    doLast {
-        listOf("pixzel-core", "pixzel-common").forEach { module ->
-            fileTree("$module/src").matching { include("**/*.kt") }.forEach { source ->
-                check(
-                    !Regex("(?m)^import (arc\\.|org\\.lwjgl\\.|org\\.joml\\.|java\\.awt\\.|javax\\.swing\\.)")
-                        .containsMatchIn(source.readText())
-                ) {
-                    "Forbidden independent-layer dependency: $source"
-                }
-            }
-        }
-
-        fileTree("pixzel-arc/src").matching { include("**/*.kt") }.forEach { source ->
-            check(
-                !Regex("(?m)^import (org\\.lwjgl\\.|arc\\.gl\\.|arc\\.vk\\.|arc\\.window\\.glfw\\.)")
-                    .containsMatchIn(source.readText())
-            ) {
-                "Concrete technology leaked into adapter: $source"
-            }
-        }
-    }
-}
+val verifyBoundaries = BoundaryTasks.register(project)
 
 val verifyCodeStyle = tasks.register("verifyCodeStyle") {
     group = "verification"

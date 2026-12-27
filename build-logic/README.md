@@ -12,7 +12,7 @@ This included build follows Arc's build structure: precompiled Kotlin convention
 
 Root project metadata lives in `gradle.properties`. Keep `javaVersion` synchronized with this build's `gradle.properties`, as in Arc. Root settings also use Arc's Foojay toolchain resolver. The root applies the base convention to all projects; library modules opt into publication and the demo applies `application`.
 
-Arc dependencies always come from GitHub Packages. Configure `GITHUB_ACTOR` and `GITHUB_TOKEN`, or user-level `gpr.user` and `gpr.key`, before resolving them. No local Arc checkout is required. `lwjgl.kt` carries Arc's helper for attaching the supported native classifiers to the concrete demo's dependencies.
+Root settings resolve the catalog's Arc coordinates from the configured Maven repositories. No local Arc checkout or direct native classifier declaration is required. The [public Arc boundary](../docs/ARC_CONSUMPTION.md) checks configured sources, dependency paths and compiled consumers. ASM is a build-logic dependency only; no Pixzel publication exposes it.
 
 Publication uses `publishingVersion`, then the first seven characters of `GITHUB_SHA`, then the local Git hash, falling back to the project version outside a Git checkout. The selected value is assigned to the project and publication so intermodule dependencies resolve to the same version. `githubRepository` can override `AxieFeat/Pixzel`. `skipPublishing=true` skips publication setup while retaining library and test conventions; `skipDetekt=true` skips Detekt configuration.
 

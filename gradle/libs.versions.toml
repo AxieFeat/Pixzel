@@ -2,9 +2,9 @@
 
 kotlin = "2.4.10"
 arc = "9507184-optimization"
-lwjgl = "3.4.3"
 junit = "6.0.0"
 detekt = "1.23.8"
+asm = "9.9"
 
 [libraries]
 
@@ -17,13 +17,12 @@ arc-input-common = { module = "arc.engine:arc-input-common", version.ref = "arc"
 arc-opengl = { module = "arc.engine:arc-opengl", version.ref = "arc" }
 arc-font-native = { module = "arc.engine:arc-font-native", version.ref = "arc" }
 
-lwjgl-lib = { module = "org.lwjgl:lwjgl", version.ref = "lwjgl" }
-lwjgl-glfw = { module = "org.lwjgl:lwjgl-glfw", version.ref = "lwjgl" }
-lwjgl-opengl = { module = "org.lwjgl:lwjgl-opengl", version.ref = "lwjgl" }
-
 junit-api = { module = "org.junit.jupiter:junit-jupiter-api", version.ref = "junit" }
 junit-engine = { module = "org.junit.jupiter:junit-jupiter-engine", version.ref = "junit" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher", version.ref = "junit" }
+
+asm-tree = { module = "org.ow2.asm:asm-tree", version.ref = "asm" }
+asm-commons = { module = "org.ow2.asm:asm-commons", version.ref = "asm" }
 
 plugin-kotlin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
 plugin-detekt = { module = "io.gitlab.arturbosch.detekt:detekt-gradle-plugin", version.ref = "detekt" }
