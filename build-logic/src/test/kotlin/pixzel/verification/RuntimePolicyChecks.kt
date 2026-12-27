@@ -37,7 +37,8 @@ internal object RuntimePolicyChecks {
 
     private fun verifyRoot(vararg nodes: Node) {
         val root = Node("pixzel.engine", "demo", nodes.toList())
-        RuntimePathPolicy.verify(root, BoundaryRole.DEMO, { node -> node }, { node -> node.group to node.module }) { node ->
+        RuntimePathPolicy.verify(root, BoundaryRole.DEMO, { node -> RuntimePathPolicy.NodeIdentity(node, node.toString()) },
+            { node -> node.group to node.module }) { node ->
             node.children
         }
     }

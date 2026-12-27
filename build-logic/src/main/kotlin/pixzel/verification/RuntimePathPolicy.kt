@@ -8,9 +8,8 @@ internal object RuntimePathPolicy {
     fun <T : Any> verify(
         root: T,
         role: BoundaryRole,
-        identity: (T) -> Any,
+        identity: (T) -> NodeIdentity,
         coordinate: (T) -> Pair<String, String>?,
-        describe: (T) -> String = { node -> identity(node).toString() },
         children: (T) -> Iterable<T>,
     ) {
         val pending = ArrayDeque<Pair<T, RuntimeNativeEdges.Route>>()
@@ -19,7 +18,8 @@ internal object RuntimePathPolicy {
 
         while (pending.isNotEmpty()) {
             val (component, route) = pending.removeFirst()
-            if (!visited.add(identity(component) to route)) {
+            val key = identity(component)
+            if (!visited.add(key.value to route)) {
                 continue
             }
 
@@ -29,7 +29,7 @@ internal object RuntimePathPolicy {
                 val next = RuntimeNativeEdges.follow(parent, child, route)
                 if (child != null) {
                     check(!role.rejectsDependency(child.first, child.second) || next.isNative) {
-                        "Forbidden runtime edge: ${describe(component)} -> ${describe(selected)}"
+                        "Forbidden runtime edge: ${key.label} -> ${identity(selected).label}"
                     }
                 }
 
@@ -37,4 +37,6 @@ internal object RuntimePathPolicy {
             }
         }
     }
+
+    data class NodeIdentity(val value: Any, val label: String)
 }

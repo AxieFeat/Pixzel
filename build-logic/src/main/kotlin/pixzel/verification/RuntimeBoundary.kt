@@ -15,10 +15,13 @@ internal object RuntimeBoundary {
         val result = configuration.incoming.resolutionResult
         val root = Selection(result.rootComponent.get(), result.rootVariant.get())
 
-        RuntimePathPolicy.verify(root, role, { it.variant }, ::coordinate, ::describe, ::children)
+        RuntimePathPolicy.verify(root, role, ::identity, ::coordinate, ::children)
     }
 
-    private fun describe(selection: Selection): String = "${selection.component.id.displayName} [${selection.variant.displayName}]"
+    private fun identity(selection: Selection): RuntimePathPolicy.NodeIdentity = RuntimePathPolicy.NodeIdentity(
+        selection.variant,
+        "${selection.component.id.displayName} [${selection.variant.displayName}]",
+    )
 
     private fun coordinate(selection: Selection): Pair<String, String>? {
         val id = selection.component.id
