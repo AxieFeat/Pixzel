@@ -47,6 +47,9 @@ object BoundaryPolicyChecks {
         check(SourceBoundary.violations("import arc.*", BoundaryRole.INDEPENDENT).isNotEmpty())
         check(SourceBoundary.violations("import com.sun.jna.Native", BoundaryRole.DEMO).isNotEmpty())
         check(SourceBoundary.violations("import oshi.SystemInfo", BoundaryRole.DEMO) == setOf("oshi.SystemInfo"))
+        for (role in BoundaryRole.entries) {
+            check(SourceBoundary.violations("import oshi.*", role) == setOf("oshi.*"))
+        }
         check(SourceBoundary.violations("import sample.oshi.SystemInfo", BoundaryRole.DEMO).isEmpty())
         check(SourceBoundary.violations("import arc.gl.OpenGL", BoundaryRole.ADAPTER).isNotEmpty())
         check(SourceBoundary.violations("import arc.gl.OpenGL\nfun select() = graphics(OpenGL)", BoundaryRole.DEMO).isEmpty())

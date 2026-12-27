@@ -8,7 +8,7 @@ internal object SourceBoundary {
 
     private val reference = Regex("""(?<![\w.])(?:arc|org|com|java|javax|oshi)(?:\s*\.\s*[\w]+)+""")
 
-    private val wildcardArc = Regex("""(?m)^\s*import\s+arc\s*\.\s*\*""")
+    private val rootWildcard = Regex("""(?m)^\s*import\s+(arc|oshi)\s*\.\s*\*""")
 
     fun violations(source: String, role: BoundaryRole): Set<String> {
         val bootstrap = BootstrapSourceChecks.analyze(maskNonCode(source), role)
@@ -18,7 +18,12 @@ internal object SourceBoundary {
             .toMutableSet()
 
         violations.addAll(bootstrap.violations)
-        if (role.rejectsType("arc") && wildcardArc.containsMatchIn(code)) violations.add("arc.*")
+        for (match in rootWildcard.findAll(code)) {
+            val name = match.groupValues[1]
+            if (role.rejectsType(name)) {
+                violations.add("$name.*")
+            }
+        }
 
         return violations
     }

@@ -10,6 +10,7 @@ internal object RuntimePathPolicy {
         role: BoundaryRole,
         identity: (T) -> Any,
         coordinate: (T) -> Pair<String, String>?,
+        describe: (T) -> String = { node -> identity(node).toString() },
         children: (T) -> Iterable<T>,
     ) {
         val pending = ArrayDeque<Pair<T, RuntimeNativeEdges.Route>>()
@@ -28,7 +29,7 @@ internal object RuntimePathPolicy {
                 val next = RuntimeNativeEdges.follow(parent, child, route)
                 if (child != null) {
                     check(!role.rejectsDependency(child.first, child.second) || next.isNative) {
-                        "Forbidden runtime edge: ${identity(component)} -> ${identity(selected)}"
+                        "Forbidden runtime edge: ${describe(component)} -> ${describe(selected)}"
                     }
                 }
 
