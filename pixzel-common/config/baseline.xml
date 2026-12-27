@@ -56,7 +56,6 @@
     <ID>ComplexCondition:UiInput.kt$UiInput$event.action == PointerAction.CANCEL || event.action == PointerAction.UP &amp;&amp; (captureButtons[event.pointerId] == null || captureButtons[event.pointerId] == event.button)</ID>
     <ID>ComplexCondition:UiInput.kt$UiInput$flags.prevented || flags.stopped || (abs(remainder.x) &lt; .00001f &amp;&amp; abs(remainder.y) &lt; .00001f)</ID>
     <ID>ComplexCondition:UiPainter.kt$UiPainter$previous == null || previous.version != element.paintVersion || previous.transform != element.surface.localToParent || previous.bounds != element.surface.bounds || previous.content != element.surface.contentBox || previous.theme != ui.theme || previous.settings != ui.settings || previous.tokens !== tokens || previous.disabled != disabled</ID>
-    <ID>ComplexCondition:ValueComponents.kt$SimpleProgress$!indeterminate || !enabled || visibility != Visibility.VISIBLE || ui?.settings?.isReducedMotion == true</ID>
     <ID>CyclomaticComplexMethod:AbstractElement.kt$AbstractElement$override fun measure(constraints: Constraints): Placeable</ID>
     <ID>CyclomaticComplexMethod:ContextMenu.kt$ContextMenu$private fun open(position: () -&gt; Vec2, target: Element = owner): Boolean</ID>
     <ID>CyclomaticComplexMethod:DragDrop.kt$DragDropManager$fun &lt;T&gt; source( element: Element, type: DragType&lt;T&gt;, value: () -&gt; T, threshold: Float = 6f, preview: (T) -&gt; Element? = { null }, complete: (DragResult&lt;T&gt;) -&gt; Unit = {} ): Subscription</ID>
@@ -228,10 +227,6 @@
     <ID>MagicNumber:SimpleVirtualList.kt$SimpleVirtualList$.01f</ID>
     <ID>MagicNumber:TextReveal.kt$SimpleHoverRevealRuntime$0.0001f</ID>
     <ID>MagicNumber:UiInput.kt$UiInput$.00001f</ID>
-    <ID>MagicNumber:ValueComponents.kt$SimpleProgress$1.6</ID>
-    <ID>MagicNumber:ValueComponents.kt$SimpleProgress$6f</ID>
-    <ID>MagicNumber:ValueComponents.kt$SimpleSlider$14f</ID>
-    <ID>MagicNumber:ValueComponents.kt$SimpleSlider$7f</ID>
     <ID>MaxLineLength:AbstractElement.kt$AbstractElement$require(children.size == mutableChildren.size &amp;&amp; children.toSet() == mutableChildren.toSet()) { "Reorder must contain each existing child once at ${path()}" }</ID>
     <ID>MaxLineLength:AbstractElement.kt$AbstractElement$require(value !== this &amp;&amp; (value == null || generateSequence(value.parent) { it.parent }.none { it === this })) { "Portal cannot target its own subtree" }</ID>
     <ID>MaxLineLength:ContextMenu.kt$ContextMenu$generateSequence(element as Element?) { it.parent }.all { it.ui === ui &amp;&amp; !it.isDisposed &amp;&amp; it.enabled &amp;&amp; it.visibility == Visibility.VISIBLE }</ID>

@@ -11,11 +11,9 @@ import pixzel.component.ScrollView
 import pixzel.component.SimpleButton
 import pixzel.component.SimpleCheckbox
 import pixzel.component.SimpleImage
-import pixzel.component.SimpleProgress
 import pixzel.component.SimpleRadio
 import pixzel.component.SimpleScrollBar
 import pixzel.component.SimpleScrollView
-import pixzel.component.SimpleSlider
 import pixzel.component.SimpleTabs
 import pixzel.component.SimpleText
 import pixzel.component.SimpleTextField
@@ -25,6 +23,8 @@ import pixzel.component.Tabs
 import pixzel.component.Text
 import pixzel.component.TextField
 import pixzel.component.Toggle
+import pixzel.component.value.SimpleProgress
+import pixzel.component.value.SimpleSlider
 import pixzel.surface.SimpleSurfaceElement
 import pixzel.surface.SurfaceElement
 
