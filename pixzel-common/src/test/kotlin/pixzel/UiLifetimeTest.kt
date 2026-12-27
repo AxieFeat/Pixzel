@@ -13,6 +13,7 @@ import pixzel.graphics.Rectangle
 import pixzel.graphics.SoftwareBackend
 import pixzel.graphics.Solid
 import pixzel.graphics.group
+import pixzel.graphics.pixelAt
 import pixzel.graphics.rgba
 import pixzel.input.InputBehavior
 import pixzel.input.Key
@@ -254,14 +255,14 @@ class UiLifetimeTest {
         portal.onClick { clicks++ }
         ui.frame(Duration.ZERO)
         check(portal.surface.toRoot(Vec2.ZERO) == Vec2(160f, 10f))
-        check(checkNotNull(software.lastImage).getRGB(165, 15) == 0xFFFF0000.toInt())
+        check(software.pixelAt(165, 15) == 0xFFFF0000.toInt())
         host.queue(PointerEvent(PointerAction.DOWN, Vec2(165f, 15f)))
         host.queue(PointerEvent(PointerAction.UP, Vec2(165f, 15f)))
         ui.frame(Duration.ZERO)
         check(clicks == 1 && logicalRoutes == 2 && geometricRoutes == 0)
         owner.visibility = Visibility.HIDDEN
         ui.frame(Duration.ZERO)
-        check(checkNotNull(software.lastImage).getRGB(165, 15) == 0)
+        check(software.pixelAt(165, 15) == 0)
         ui.close()
     }
 
@@ -298,8 +299,7 @@ class UiLifetimeTest {
         })
         ui.root.add(group)
         ui.frame(Duration.ZERO)
-        val image = checkNotNull(software.lastImage)
-        check(image.getRGB(3, 3) == image.getRGB(7, 3))
+        check(software.pixelAt(3, 3) == software.pixelAt(7, 3))
         ui.close()
     }
 
