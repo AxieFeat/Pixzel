@@ -18,6 +18,7 @@ internal object RuntimeNativeEdges {
     private val PLATFORM_JNA = JNA_GROUP to JNA_PLATFORM
     private val JNA_ARTIFACTS = setOf(CORE_JNA, PLATFORM_JNA)
     private val OSHI_CORE = "com.github.oshi" to "oshi-core"
+    private val OSHI_COMMON = "com.github.oshi" to "oshi-common"
     private val ARC_BINDINGS = mapOf(
         "arc-common" to setOf(LWJGL_CORE, "lwjgl-stb"),
         "arc-glfw" to setOf("lwjgl-glfw"),
@@ -39,7 +40,7 @@ internal object RuntimeNativeEdges {
         return when (route) {
             Route.NONE -> Route.NONE
             Route.LWJGL -> if (parent.first == LWJGL_GROUP && child == CORE_BINDING) Route.LWJGL else Route.NONE
-            Route.OSHI -> if (parent == OSHI_CORE && child in JNA_ARTIFACTS) Route.JNA else Route.NONE
+            Route.OSHI -> oshiChild(parent, child)
             Route.JNA -> if (parent == PLATFORM_JNA && child == CORE_JNA) Route.JNA else Route.NONE
         }
     }
@@ -51,10 +52,17 @@ internal object RuntimeNativeEdges {
         return Route.NONE
     }
 
+    private fun oshiChild(parent: Pair<String, String>, child: Pair<String, String>): Route {
+        if (parent != OSHI_CORE) return Route.NONE
+        if (child == OSHI_COMMON) return Route.OSHI
+
+        return if (child in JNA_ARTIFACTS) Route.JNA else Route.NONE
+    }
+
     enum class Route(val isNative: Boolean) {
 
         NONE(false),
-        OSHI(false),
+        OSHI(true),
         LWJGL(true),
         JNA(true),
     }

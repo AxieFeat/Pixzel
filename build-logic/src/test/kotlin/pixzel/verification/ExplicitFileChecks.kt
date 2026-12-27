@@ -17,11 +17,13 @@ internal object ExplicitFileChecks {
         val neutralArc = archiveClass(root, "adapter-api.jar", "Safe")
         val backend = archiveClass(root, "library-two.jar", "HiddenBackend")
         val binary = archive(root, "support.jar", "lib/sample.so.1", byteArrayOf())
+        val hardware = archiveClass(root, "hardware.jar", "Hardware")
 
         for (role in BoundaryRole.entries) {
             reject(generic, role, "org.lwjgl.Raw")
             reject(owner, role, "org.lwjgl.Raw")
             reject(binary, role, "Direct native file dependency")
+            reject(hardware, role, "oshi.SystemInfo")
             ConsumerClasses.verifyExplicitFile(good.toFile(), role)
         }
 

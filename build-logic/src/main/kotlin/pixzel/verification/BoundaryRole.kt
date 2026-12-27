@@ -45,8 +45,8 @@ internal enum class BoundaryRole(private val arcModules: Set<String>, private va
 
     companion object {
 
-        private val NATIVE_PACKAGES = listOf("org.lwjgl.", "org.joml.", "org.lwjglx.", "com.sun.jna.")
-        private val NATIVE_GROUPS = listOf("org.lwjgl", "org.joml", "org.lwjglx", "net.java.dev.jna")
+        private val NATIVE_PACKAGES = listOf("org.lwjgl.", "org.joml.", "org.lwjglx.", "com.sun.jna.", "oshi.")
+        private val NATIVE_GROUPS = listOf("org.lwjgl", "org.joml", "org.lwjglx", "net.java.dev.jna", "com.github.oshi")
         private val DESKTOP_IMAGE_PACKAGES = listOf("java.awt.", "javax.swing.")
         private val FONT_BOOTSTRAPS = setOf(BootstrapTypes.FONT.binaryName)
         private val DEMO_BOOTSTRAPS = setOf(

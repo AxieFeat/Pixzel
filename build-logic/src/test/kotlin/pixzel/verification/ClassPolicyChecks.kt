@@ -13,6 +13,9 @@ internal object ClassPolicyChecks {
 
     fun compileFixtures(root: Path) {
         val fixtures = mapOf(
+            "oshi.SystemInfo" to "package oshi; public class SystemInfo {}",
+            "fixture.Hardware" to "package fixture; public class Hardware { public oshi.SystemInfo leaked; }",
+            "fixture.HardwareName" to "package fixture; public class HardwareName { String name() {return \"oshi.SystemInfo\";} }",
             "org.lwjgl.Raw" to "package org.lwjgl; public class Raw { public static void call() {} }",
             "arc.graphics.GraphicsDriver" to "package arc.graphics; public interface GraphicsDriver {}",
             "arc.DriverConfiguration" to "package arc; public class DriverConfiguration { public void graphics(arc.graphics.GraphicsDriver d) {} }",
@@ -76,6 +79,8 @@ internal object ClassPolicyChecks {
             check("org.lwjgl.Raw" in violations(root, name, BoundaryRole.DEMO, backend)) { "Missed $name" }
         }
 
+        check(violations(root, "Hardware", BoundaryRole.DEMO, backend) == setOf("oshi.SystemInfo"))
+        check(violations(root, "HardwareName", BoundaryRole.DEMO, backend) == setOf("oshi.SystemInfo"))
         check(violations(root, "Safe", BoundaryRole.ADAPTER, backend).isEmpty())
         check(violations(root, "Safe", BoundaryRole.INDEPENDENT, backend).isNotEmpty())
         check(violations(root, "Prose", BoundaryRole.DEMO, backend).isEmpty())

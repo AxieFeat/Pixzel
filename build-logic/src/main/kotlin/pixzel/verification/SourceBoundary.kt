@@ -6,7 +6,7 @@ package pixzel.verification
  */
 internal object SourceBoundary {
 
-    private val reference = Regex("""(?<![\w.])(?:arc|org|com|java|javax)(?:\s*\.\s*[\w]+)+""")
+    private val reference = Regex("""(?<![\w.])(?:arc|org|com|java|javax|oshi)(?:\s*\.\s*[\w]+)+""")
 
     private val wildcardArc = Regex("""(?m)^\s*import\s+arc\s*\.\s*\*""")
 
