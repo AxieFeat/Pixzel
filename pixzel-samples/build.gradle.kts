@@ -1,4 +1,5 @@
 plugins {
+    id("pixzel.testing")
     id("pixzel.detekt")
 }
 

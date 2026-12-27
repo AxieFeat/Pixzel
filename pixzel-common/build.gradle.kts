@@ -1,5 +1,6 @@
 plugins {
     id("pixzel.publishing")
+    id("pixzel.testing")
     id("pixzel.detekt")
 }
 
