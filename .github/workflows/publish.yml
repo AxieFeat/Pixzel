@@ -20,6 +20,14 @@ on:
         description: Exact Pixzel publication version resolved from tag and branch
         required: true
         type: string
+      target:
+        description: Explicit remote repository
+        required: true
+        type: choice
+        options:
+          - github
+          - reposilite
+          - both
       channel:
         description: Pixzel publication channel
         required: true
@@ -56,11 +64,13 @@ jobs:
         with:
           ref: ${{ format('refs/tags/{0}', inputs.tag) }}
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.workflow_sha }}
           path: .publish-workflow
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
@@ -74,7 +84,9 @@ jobs:
         run: |
           echo "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
           grep -Fx 'distributionSha256Sum=b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b' gradle/wrapper/gradle-wrapper.properties
-          grep -q 'publishRemote' build-logic/src/main/kotlin/pixzel.publishing.gradle.kts
+          grep -q 'aggregate publish is not allowed' build-logic/src/main/kotlin/pixzel.publishing.gradle.kts
+          grep -q 'publishAllPublicationsToGitHubPackagesRepository' build-logic/src/main/kotlin/pixzel.publishing.gradle.kts
+          grep -q 'publishAllPublicationsToReposiliteRepository' build-logic/src/main/kotlin/pixzel.publishing.gradle.kts
           grep -q 'arcRepositoryMode' settings.gradle.kts
           chmod +x ./gradlew
           export JAVA_HOME="$JAVA_HOME_21_X64"
@@ -111,6 +123,7 @@ jobs:
 
       - name: Publish explicitly authorized artifacts
         env:
+          PUBLISH_TARGET: ${{ inputs.target }}
           ARC_VERSION: ${{ inputs.arcVersion }}
           ARC_CHANNEL: ${{ inputs.arcChannel }}
           PUBLISHING_VERSION: ${{ steps.coordinates.outputs.version }}
@@ -119,7 +132,15 @@ jobs:
           REPOSILITE_USERNAME: ${{ secrets.REPOSILITE_USERNAME }}
           REPOSILITE_TOKEN: ${{ secrets.REPOSILITE_TOKEN }}
         run: |
+          set -euo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
-          ./gradlew --no-daemon --stacktrace publish -PpublishRemote=true \
+          tasks=()
+          case "$PUBLISH_TARGET" in
+            github) tasks+=(publishAllPublicationsToGitHubPackagesRepository) ;;
+            reposilite) tasks+=(publishAllPublicationsToReposiliteRepository) ;;
+            both) tasks+=(publishAllPublicationsToGitHubPackagesRepository publishAllPublicationsToReposiliteRepository) ;;
+            *) echo "Invalid target"; exit 1 ;;
+          esac
+          ./gradlew --no-daemon --stacktrace -PpublishRemote=true "${tasks[@]}" \
             -ParcRepositoryMode=remote "-ParcVersion=$ARC_VERSION" "-ParcRepositoryChannel=$ARC_CHANNEL" \
             "-PpublishingVersion=$PUBLISHING_VERSION" "-Preposilite.channel=$PUBLISHING_CHANNEL"

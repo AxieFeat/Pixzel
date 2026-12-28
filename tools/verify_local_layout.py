@@ -18,6 +18,39 @@ def require(ok, text):
         raise ValueError(text)
 
 
+def verify_remote_boundary(publishing, workflow):
+    for marker in ('publishRemote").orElse("false")', "gradle.startParameter.taskNames",
+                   "requested.all { it in githubTasks || it in reposiliteTasks }",
+                   "aggregate publish is not allowed", "publishToMavenLocal",
+                   "Remote Pixzel publications must use an explicitly published Arc dependency.",
+                   "GitHubPackages", "Reposilite"):
+        require(marker in publishing, "Publication convention missing: " + marker)
+    require(publishing.count("if (github)") == 1 and publishing.count("if (reposilite)") == 1,
+            "Remote repositories must be individually selected")
+    github = publishing.split("if (github)", 1)[1].split("if (reposilite)", 1)[0]
+    reposilite = publishing.split("if (reposilite)", 1)[1]
+    require('name = "GitHubPackages"' in github and "GITHUB_TOKEN" in github and
+            "REPOSILITE_TOKEN" not in github and "REPOSILITE_USERNAME" not in github and
+            'requireNotNull(githubToken.orNull' in github,
+            "GitHub credentials must belong only to selected GitHub publication")
+    require('name = "Reposilite"' in reposilite and "REPOSILITE_TOKEN" in reposilite and
+            "REPOSILITE_USERNAME" in reposilite and "GITHUB_TOKEN" not in reposilite and
+            'requireNotNull(reposiliteToken.orNull' in reposilite and
+            'url = uri("https://repo.arial.su/$channel")' in reposilite,
+            "Reposilite credentials must belong only to selected Reposilite publication")
+    require("workflow_dispatch:" in workflow and "inputs.publishRemote" in workflow and
+            not re.search(r"^  (?:push|pull_request):", workflow, re.M),
+            "Remote publication has an automatic trigger")
+    for marker in ("          - github", "          - reposilite", "          - both",
+                   "github) tasks+=(publishAllPublicationsToGitHubPackagesRepository) ;;",
+                   "reposilite) tasks+=(publishAllPublicationsToReposiliteRepository) ;;",
+                   "both) tasks+=(publishAllPublicationsToGitHubPackagesRepository publishAllPublicationsToReposiliteRepository) ;;",
+                   ' -PpublishRemote=true "${tasks[@]}"'):
+        require(marker in workflow, "Wrong explicit publication dispatch: " + marker)
+    require(not re.search(r"gradlew(?:\.bat)?\s+.*\bpublish\b", workflow),
+            "Aggregate remote publication command is forbidden")
+
+
 def main():
     settings = read("settings.gradle.kts")
     catalog = tomllib.loads(read("gradle/libs.versions.toml"))
@@ -73,12 +106,8 @@ def main():
             require('id("pixzel.testing")' in build, "JUnit source module lacks shared testing convention: " + module)
 
     publishing = read("build-logic/src/main/kotlin/pixzel.publishing.gradle.kts")
-    for marker in ('publishRemote").orElse("false")', "GitHubPackages", "Reposilite", "GITHUB_TOKEN",
-                   "REPOSILITE_USERNAME", "REPOSILITE_TOKEN", "publishToMavenLocal"):
-        require(marker in publishing, "Publication convention missing: " + marker)
     workflow = read(".github/workflows/publish.yml")
-    require("workflow_dispatch:" in workflow and "inputs.publishRemote" in workflow and
-            not re.search(r"^  (?:push|pull_request):", workflow, re.M), "Remote publication has an automatic trigger")
+    verify_remote_boundary(publishing, workflow)
     verification = read(".github/workflows/verify.yml")
     require("push:" in verification and "pull_request:" in verification and
             not re.search(r"gradlew(?:\.bat)?\s+.*\bpublish(?:ToMavenLocal)?\b", verification), "Unexpected upload in verification")
