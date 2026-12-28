@@ -25,6 +25,23 @@ def verify_detekt_target(convention, base, metadata):
             "The application compile and test toolchain must remain JDK 25")
 
 
+def verify_arc_resolution_scope(convention):
+    marker = 'tasks.register("verifyArcResolution")'
+    require(convention.count(marker) == 1, "Missing or duplicate Arc resolution verification task")
+    declaration, task = convention.split(marker, 1)
+    task = task.split("val verifyCodeStyle", 1)[0]
+    require('val arcCatalog = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")'
+            in declaration and "VersionCatalogsExtension" not in task,
+            "Capture the project version catalog outside the task action, never from Task.extensions")
+    require('if (mode == "local") arcCatalog.findVersion("arc").get().requiredVersion' in task and
+            'else providers.gradleProperty("arcVersion").get()' in task,
+            "Arc resolution verification must use the pinned local or selected remote version")
+    require('listOf("compileClasspath", "runtimeClasspath", "testCompileClasspath", "testRuntimeClasspath")' in task and
+            "configuration.incoming.resolutionResult.allComponents" in task and
+            "check(foreignArc.isEmpty())" in task and "check(resolved.all { it.version == version })" in task,
+            "Arc resolution verification must retain all actual classpaths and identity/version guards")
+
+
 def verify_remote_boundary(publishing, workflow):
     for marker in ('publishRemote").orElse("false")', "gradle.startParameter.taskNames",
                    "requested.all { it in githubTasks || it in reposiliteTasks }",
@@ -71,6 +88,7 @@ def main():
     require(catalog["versions"]["kotlin"] == "2.4.21" and "javaVersion=25" in metadata, "Toolchain mismatch")
     verify_detekt_target(read("build-logic/src/main/kotlin/pixzel.detekt.gradle.kts"),
                          read("build-logic/src/main/kotlin/pixzel.base.gradle.kts"), metadata)
+    verify_arc_resolution_scope(read("build-logic/src/main/kotlin/pixzel.verification.gradle.kts"))
     require("group=pixzel.engine" in metadata and "version=0.1.0-layout-SNAPSHOT" in metadata, "Layout coordinates changed")
     require("org.lwjgl:" not in read("gradle/libs.versions.toml"), "Direct native artifact")
 

@@ -71,6 +71,8 @@ val verifyBoundaries = tasks.register("verifyBoundaries") {
     }
 }
 
+val arcCatalog = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
+
 /**
  * Resolves the actual Arc consumer configurations only when explicitly requested. It is not part of headless CI.
  */
@@ -80,8 +82,7 @@ tasks.register("verifyArcResolution") {
 
     doLast {
         val mode = providers.gradleProperty("arcRepositoryMode").orElse("local").get()
-        val catalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
-        val version = if (mode == "local") catalog.findVersion("arc").get().requiredVersion
+        val version = if (mode == "local") arcCatalog.findVersion("arc").get().requiredVersion
             else providers.gradleProperty("arcVersion").get()
         for (name in listOf("pixzel-arc", "pixzel-demo")) {
             val module = project(":$name")
