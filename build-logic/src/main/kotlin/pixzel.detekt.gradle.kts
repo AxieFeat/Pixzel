@@ -26,6 +26,11 @@ if (!isDetektSkipped()) {
         baseline = project.layout.projectDirectory.file("config/baseline.xml").asFile
     }
 
+    // Detekt 1.23.8 cannot analyze a JVM 25 target; application compilation and tests still use JDK 25.
+    tasks.withType<Detekt>().configureEach {
+        jvmTarget = "21"
+    }
+
     tasks.named<Detekt>("detekt") {
         mustRunAfter(tasks.named("detektBaseline"))
 

@@ -1,7 +1,24 @@
 """Negative mutation controls for the publication guard; they never execute Gradle or upload."""
 import unittest
 
-from verify_local_layout import read, verify_remote_boundary
+from verify_local_layout import read, verify_detekt_target, verify_remote_boundary
+
+
+class DetektToolchainBoundaryTest(unittest.TestCase):
+    def setUp(self):
+        self.convention = read("build-logic/src/main/kotlin/pixzel.detekt.gradle.kts")
+        self.base = read("build-logic/src/main/kotlin/pixzel.base.gradle.kts")
+        self.metadata = read("gradle.properties")
+
+    def test_separate_detekt_and_application_targets(self):
+        verify_detekt_target(self.convention, self.base, self.metadata)
+
+    def test_rejects_jvm25_detekt_and_application_downgrade(self):
+        with self.assertRaises(ValueError):
+            verify_detekt_target(self.convention.replace('jvmTarget = "21"', 'jvmTarget = "25"'),
+                                 self.base, self.metadata)
+        with self.assertRaises(ValueError):
+            verify_detekt_target(self.convention, self.base, self.metadata.replace("javaVersion=25", "javaVersion=21"))
 
 
 class RemotePublicationBoundaryTest(unittest.TestCase):

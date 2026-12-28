@@ -18,6 +18,13 @@ def require(ok, text):
         raise ValueError(text)
 
 
+def verify_detekt_target(convention, base, metadata):
+    require(re.search(r'tasks\.withType<Detekt>\(\)\.configureEach\s*\{\s*jvmTarget = "21"\s*\}', convention),
+            "Detekt 1.23.8 must analyze JVM 21, not the application JVM 25 target")
+    require("jvmToolchain(" in base and 'findProperty("javaVersion")' in base and "javaVersion=25" in metadata,
+            "The application compile and test toolchain must remain JDK 25")
+
+
 def verify_remote_boundary(publishing, workflow):
     for marker in ('publishRemote").orElse("false")', "gradle.startParameter.taskNames",
                    "requested.all { it in githubTasks || it in reposiliteTasks }",
@@ -62,6 +69,8 @@ def main():
             "Arc is not exclusively routed to the selected Maven repository")
     require(catalog["versions"]["arc"] == "1.0-layout-SNAPSHOT", "Unexpected Arc layout pin")
     require(catalog["versions"]["kotlin"] == "2.4.21" and "javaVersion=25" in metadata, "Toolchain mismatch")
+    verify_detekt_target(read("build-logic/src/main/kotlin/pixzel.detekt.gradle.kts"),
+                         read("build-logic/src/main/kotlin/pixzel.base.gradle.kts"), metadata)
     require("group=pixzel.engine" in metadata and "version=0.1.0-layout-SNAPSHOT" in metadata, "Layout coordinates changed")
     require("org.lwjgl:" not in read("gradle/libs.versions.toml"), "Direct native artifact")
 
