@@ -7,9 +7,9 @@ plugins {
 dependencies {
     api(projects.pixzelCore)
 
-    compileOnly(libs.arc.core)
-    compileOnly(libs.arc.input.core)
-    compileOnly(libs.arc.font.core)
+    compileOnly(arcDependency(libs.arc.core))
+    compileOnly(arcDependency(libs.arc.input.core))
+    compileOnly(arcDependency(libs.arc.font.core))
 
-    testImplementation(libs.arc.font.native)
+    testImplementation(arcDependency(libs.arc.font.native))
 }

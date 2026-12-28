@@ -9,11 +9,11 @@ dependencies {
     implementation(projects.pixzelSamples)
     implementation(projects.pixzelArc)
 
-    implementation(libs.arc.opengl)
-    implementation(libs.arc.glfw)
-    implementation(libs.arc.vulkan)
-    implementation(libs.arc.input.common)
-    implementation(libs.arc.font.native)
+    implementation(arcDependency(libs.arc.opengl))
+    implementation(arcDependency(libs.arc.glfw))
+    implementation(arcDependency(libs.arc.vulkan))
+    implementation(arcDependency(libs.arc.input.common))
+    implementation(arcDependency(libs.arc.font.native))
 }
 application {
     mainClass = "pixzel.demo.ArcDemoKt"

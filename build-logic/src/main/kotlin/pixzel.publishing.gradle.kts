@@ -2,59 +2,16 @@ import org.gradle.api.Project
 import org.gradle.api.plugins.JavaPluginExtension
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
-import java.io.File
-import java.io.IOException
-import java.util.concurrent.TimeUnit
+import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 
 /**
- * Convention plugin for publishing library modules to GitHub Packages.
- *
- * The workflow provides PUBLISHING_VERSION and PUBLISHING_CHANNEL, along with credentials.
- * For local publishing, -PpublishingVersion, -Preposilite.channel, -Pgpr.user and -Pgpr.key can be used.
- *
- * It will be skipped, if `skipPublishing` property is set to "true".
+ * Publish one uniform Pixzel version from the root project. Maven local is always credential-free; remote publication
+ * must be explicitly enabled and uses the same GitHub Packages and Reposilite channels as Arc.
  */
 if (!isPublishingSkipped()) {
     pluginManager.apply("maven-publish")
 
-    val publishingVersion = providers.gradleProperty("publishingVersion")
-        .orElse(providers.environmentVariable("PUBLISHING_VERSION"))
-        .orElse(providers.environmentVariable("GITHUB_SHA").map { it.take(7) })
-        .orElse(providers.provider { shortGitCommitHash(rootProject.layout.projectDirectory.asFile) ?: version.toString() })
-
-    // Project dependencies must use the same version as their published artifacts.
-    version = publishingVersion.get()
-
-    val githubRepository = providers.gradleProperty("githubRepository")
-        .orElse(providers.environmentVariable("GITHUB_REPOSITORY"))
-        .orElse("AxieFeat/${rootProject.name}")
-
-    val githubActor = providers.gradleProperty("gpr.user")
-        .orElse(providers.environmentVariable("GITHUB_ACTOR"))
-        .orElse(providers.environmentVariable("GITHUB_REPOSITORY_OWNER"))
-
-    val githubToken = providers.gradleProperty("gpr.key")
-        .orElse(providers.environmentVariable("GITHUB_TOKEN"))
-
-    val reposiliteChannel = providers.gradleProperty("reposilite.channel")
-        .orElse(providers.environmentVariable("PUBLISHING_CHANNEL"))
-        .orElse("snapshots")
-        .map { channel ->
-            require(channel == "snapshots" || channel == "releases") {
-                "Invalid Reposilite channel '$channel': expected snapshots or releases"
-            }
-            channel
-        }
-
-    val reposiliteUrl = providers.gradleProperty("reposilite.url")
-        .orElse(providers.environmentVariable("REPOSILITE_URL"))
-        .orElse(reposiliteChannel.map { "https://repo.arial.su/$it" })
-
-    val reposiliteUsername = providers.gradleProperty("reposilite.user")
-        .orElse(providers.environmentVariable("REPOSILITE_USERNAME"))
-
-    val reposiliteToken = providers.gradleProperty("reposilite.token")
-        .orElse(providers.environmentVariable("REPOSILITE_TOKEN"))
+    val remote = providers.gradleProperty("publishRemote").orElse("false").get() == "true"
 
     if (!pluginManager.hasPlugin("org.jetbrains.kotlin.multiplatform")) {
         extensions.configure<JavaPluginExtension> {
@@ -75,25 +32,72 @@ if (!isPublishingSkipped()) {
             }
         }
 
-        repositories {
-            maven {
-                name = "GitHubPackages"
-                url = uri("https://maven.pkg.github.com/${githubRepository.get()}")
+        if (remote) {
+            require(providers.gradleProperty("arcRepositoryMode").orNull == "remote") {
+                "Remote Pixzel publications must use an explicitly published Arc dependency."
+            }
+            val githubRepository = providers.gradleProperty("githubRepository")
+                .orElse(providers.environmentVariable("GITHUB_REPOSITORY"))
+                .orElse("AxieFeat/${rootProject.name}")
+            val githubActor = providers.gradleProperty("gpr.user")
+                .orElse(providers.environmentVariable("GITHUB_ACTOR"))
+                .orElse(providers.environmentVariable("GITHUB_REPOSITORY_OWNER"))
+            val githubToken = providers.gradleProperty("gpr.key")
+                .orElse(providers.environmentVariable("GITHUB_TOKEN"))
+            val reposiliteChannel = providers.gradleProperty("reposilite.channel")
+                .orElse(providers.environmentVariable("PUBLISHING_CHANNEL"))
+                .orNull ?: error("Specify an explicit Reposilite publishing channel.")
+            require(reposiliteChannel == "snapshots" || reposiliteChannel == "releases") {
+                "Invalid Reposilite channel '$reposiliteChannel': expected snapshots or releases."
+            }
 
-                credentials {
-                    username = githubActor.orNull
-                    password = githubToken.orNull
+            val reposiliteUrl = providers.gradleProperty("reposilite.url")
+                .orElse(providers.environmentVariable("REPOSILITE_URL"))
+                .orElse("https://repo.arial.su/$reposiliteChannel")
+            val reposiliteUsername = providers.gradleProperty("reposilite.user")
+                .orElse(providers.environmentVariable("REPOSILITE_USERNAME"))
+            val reposiliteToken = providers.gradleProperty("reposilite.token")
+                .orElse(providers.environmentVariable("REPOSILITE_TOKEN"))
+
+            repositories {
+                maven {
+                    name = "GitHubPackages"
+                    url = uri("https://maven.pkg.github.com/${githubRepository.get()}")
+
+                    credentials {
+                        username = githubActor.orNull
+                        password = githubToken.orNull
+                    }
+                }
+
+                maven {
+                    name = "Reposilite"
+                    url = uri(reposiliteUrl.get())
+
+                    credentials {
+                        username = reposiliteUsername.orNull
+                        password = reposiliteToken.orNull
+                    }
                 }
             }
 
-            maven {
-                name = "Reposilite"
-                url = uri(reposiliteUrl.get())
-
-                credentials {
-                    username = reposiliteUsername.orNull
-                    password = reposiliteToken.orNull
+            tasks.withType<PublishToMavenRepository>().configureEach {
+                doFirst {
+                    val configured = when (repository.name) {
+                        "GitHubPackages" -> !githubActor.orNull.isNullOrBlank() && !githubToken.orNull.isNullOrBlank()
+                        "Reposilite" -> !reposiliteUsername.orNull.isNullOrBlank() && !reposiliteToken.orNull.isNullOrBlank()
+                        else -> false
+                    }
+                    require(configured) { "Missing credentials for ${repository.name}." }
                 }
+            }
+        }
+    }
+
+    if (!remote) {
+        tasks.named("publish") {
+            doFirst {
+                error("Remote publication is disabled; use publishToMavenLocal for local development.")
             }
         }
     }
@@ -101,31 +105,3 @@ if (!isPublishingSkipped()) {
 
 private fun Project.isPublishingSkipped(): Boolean =
     findProperty("skipPublishing")?.toString()?.equals("true", ignoreCase = true) == true
-
-private fun shortGitCommitHash(workingDir: File): String? {
-    return try {
-        val process = ProcessBuilder("git", "rev-parse", "--short=7", "HEAD")
-            .directory(workingDir)
-            .redirectOutput(ProcessBuilder.Redirect.PIPE)
-            .redirectError(ProcessBuilder.Redirect.PIPE)
-            .start()
-
-        if (!process.waitFor(10, TimeUnit.SECONDS)) {
-            process.destroyForcibly()
-            return null
-        }
-
-        if (process.exitValue() != 0) {
-            return null
-        }
-
-        process.inputStream.bufferedReader().readText().trim().takeIf { it.isNotEmpty() }
-    } catch (_: IOException) {
-        null
-    } catch (_: SecurityException) {
-        null
-    } catch (_: InterruptedException) {
-        Thread.currentThread().interrupt()
-        null
-    }
-}

@@ -1,4 +1,4 @@
-package sample
+package pixzel.samples
 
 import pixzel.Ui
 import pixzel.animation.Interpolators

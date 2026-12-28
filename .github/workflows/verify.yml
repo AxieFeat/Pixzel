@@ -1,0 +1,44 @@
+name: Verify Pixzel without publication
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  independent:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: |
+            21
+            25
+          distribution: temurin
+          cache: gradle
+
+      - name: Validate reviewed Gradle wrapper
+        run: |
+          echo "621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar" | sha256sum --check
+          grep -Fx 'distributionSha256Sum=b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b' gradle/wrapper/gradle-wrapper.properties
+          chmod +x ./gradlew
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew --version
+
+      - name: Check publication rules without uploading
+        run: node --test .github/scripts/publish-coordinates.test.mjs
+
+      - name: Check layout, boundaries and independent Kotlin/JUnit modules
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          ./gradlew --no-daemon --stacktrace verifyLayout verifyBoundaries verifyCodeStyle \
+            :pixzel-core:check :pixzel-common:check :pixzel-test:check :pixzel-samples:check
+
+      # Arc integration is qualified against the exact locally published layout SDK by the renderer owner.
+      # This workflow intentionally never resolves a substitute Arc version or uploads any publication.

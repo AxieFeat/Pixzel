@@ -1,2 +1,8 @@
 # Preserve verified bytes, including CRLF overlays and patch context space lines.
 docs/delivery/** -text -whitespace
+
+# Keep the independently reviewed wrapper bytes exact on every host.
+gradle/wrapper/gradle-wrapper.jar -text
+gradle/wrapper/gradle-wrapper.properties -text
+gradlew -text
+gradlew.bat -text whitespace=cr-at-eol

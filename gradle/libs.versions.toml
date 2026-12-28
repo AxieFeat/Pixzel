@@ -1,8 +1,7 @@
 [versions]
 
-kotlin = "2.4.10"
-arc = "9507184-optimization"
-lwjgl = "3.4.3"
+kotlin = "2.4.21"
+arc = "1.0-layout-SNAPSHOT"
 junit = "6.0.0"
 detekt = "1.23.8"
 
@@ -16,10 +15,6 @@ arc-vulkan = { module = "arc.engine:arc-vulkan", version.ref = "arc" }
 arc-input-common = { module = "arc.engine:arc-input-common", version.ref = "arc" }
 arc-opengl = { module = "arc.engine:arc-opengl", version.ref = "arc" }
 arc-font-native = { module = "arc.engine:arc-font-native", version.ref = "arc" }
-
-lwjgl-lib = { module = "org.lwjgl:lwjgl", version.ref = "lwjgl" }
-lwjgl-glfw = { module = "org.lwjgl:lwjgl-glfw", version.ref = "lwjgl" }
-lwjgl-opengl = { module = "org.lwjgl:lwjgl-opengl", version.ref = "lwjgl" }
 
 junit-api = { module = "org.junit.jupiter:junit-jupiter-api", version.ref = "junit" }
 junit-engine = { module = "org.junit.jupiter:junit-jupiter-engine", version.ref = "junit" }

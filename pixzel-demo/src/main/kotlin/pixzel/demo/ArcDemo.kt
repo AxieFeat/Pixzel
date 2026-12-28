@@ -62,11 +62,11 @@ import pixzel.text.TextOverflow
 import pixzel.text.dpPerSecond
 import pixzel.text.hoverReveal
 import pixzel.ui
-import sample.GameButtonSkin
-import sample.SteppedReveal
-import sample.healthBar
-import sample.radialButton
-import sample.useSkin
+import pixzel.samples.GameButtonSkin
+import pixzel.samples.SteppedReveal
+import pixzel.samples.healthBar
+import pixzel.samples.radialButton
+import pixzel.samples.useSkin
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.time.Duration.Companion.milliseconds
