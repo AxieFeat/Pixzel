@@ -1,6 +1,6 @@
 # Pixzel
 
-A retained Kotlin/JVM UI library for application and game loops, with independent implementations and a neutral Arc Engine adapter. Requires JDK 21. The application owns polling, scene drawing and presentation; Pixzel updates an ordinary retained element tree inside that loop.
+A retained Kotlin/JVM UI library for application and game loops, with independent implementations and a neutral Arc Engine adapter. The local layout build targets JDK 25. The application owns polling, scene drawing and presentation; Pixzel updates an ordinary retained element tree inside that loop.
 
 | Module | Responsibility |
 | --- | --- |
@@ -8,16 +8,16 @@ A retained Kotlin/JVM UI library for application and game loops, with independen
 | `pixzel-common` | Retained runtime, typed DSL, layout, bindings/animations, standard components and text policies |
 | `pixzel-test` | TestHost, FakeClock, RecordingBackend and limited software raster preview |
 | `pixzel-samples` | External HealthBar, custom skins and text policies through public APIs |
-| `pixzel-arc` | Neutral Arc adapters, compatible with the local Arc feat/vulkan checkout |
+| `pixzel-arc` | Neutral Arc adapters using exact Arc Maven publications |
 | `pixzel-demo` | Independent preview/benchmarks and Arc OpenGL and Vulkan showcases with GPU and input checks |
 
 ## Setup and build
 
-Use a sibling `arc-engine` checkout on `feat/vulkan` or set `arc.dir` in local.properties. The [integration guide](docs/ARC_VULKAN.md) covers path selection and the reverse build from Arc. The shared [version catalog](gradle/libs.versions.toml) pins the development coordinates.
+Publish the separate Arc layout checkout to Maven local first, then import this Pixzel root in IntelliJ IDEA. The [local Maven and IDE guide](docs/LOCAL_MAVEN_LAYOUT.md) explains the exact pin, all modules and how to select a separate Maven local repository. No cross-repository Gradle composite or credentials are needed.
 
 ```powershell
-$env:JAVA_HOME = 'C:\Program Files\Java\jdk-21.0.10'
-.\gradlew.bat build verifyBoundaries :pixzel-common:stateChecks :pixzel-common:animationChecks
+# Use a Gradle JVM with a local JDK 25 toolchain available.
+.\gradlew.bat verifyLayout verifyBoundaries verifyArcResolution build :pixzel-common:stateChecks :pixzel-common:animationChecks
 .\gradlew.bat :pixzel-demo:preview
 ```
 
@@ -36,29 +36,17 @@ The selected Arc version includes the neutral rendering, input and font APIs req
 
 The showcase draws UI over an application scene and includes flat/nine-slice/custom-shape buttons, Cyrillic, adjustable label reveal, text editing, scale/themes/reduced motion, an external animated HealthBar, modal/notifications and a 100,000-item VirtualList. Controls reflow without replacing their state. Use Tab/Shift+Tab, arrow keys and Enter/Space; Ctrl+Home toggles the inspector. Escape dismisses the top overlay before reaching gameplay. Captures go under `pixzel-demo/build/reports`.
 
-The OpenGL and Vulkan checks each render eight frames and capture the final one. The input fixture checks pointer delivery, gameplay masking and subscription cleanup through the window queue. See [current checks](docs/ARC_VULKAN.md) and [historical verification](docs/VERIFICATION.md) for their scope.
-
-## Cristalix-inspired menu
-
-```powershell
-.\gradlew.bat :pixzel-demo:cristalix
-# Hidden native interaction checks and framebuffer captures:
-.\gradlew.bat :pixzel-demo:cristalix --args="--smoke --verify"
-```
-
-The standalone Pixzel demo follows the supplied 71-second video, using the original locally cached Cristalix illustrations and fonts. It includes the scrolling game catalogue, rotating banners, search, categories, language selection, persistent favorites and hover descriptions, plus a full reviews page and multiline rating form. All controls are retained Pixzel elements rendered through Arc/OpenGL.
-
-See [controls and verification](docs/CRISTALIX_DEMO.md) and [asset provenance](pixzel-demo/src/main/resources/cristalix/SOURCES.md). Online counts, reviews and game activation are local demonstration data; this application does not connect to Cristalix services.
+The OpenGL and Vulkan checks each render eight frames and capture the final one. The input fixture checks pointer delivery, gameplay masking and subscription cleanup through the window queue. See [local integration checks](docs/LOCAL_MAVEN_LAYOUT.md) and [historical verification](docs/VERIFICATION.md). The new layout dependency stack still requires independent qualification.
 
 ## Benchmarks and local artifacts
 
 ```powershell
 .\gradlew.bat :pixzel-demo:benchmark --args="--warmup=300 --frames=500 --lifecycle=1000 --output=build/benchmarks/pixzel-cpu.md"
 .\gradlew.bat :pixzel-demo:graphicsChecks --args=--benchmark
-.\gradlew.bat publishAllPublicationsToLocalArtifactsRepository
+.\gradlew.bat publishToMavenLocal
 ```
 
-Library coordinates are `pixzel.engine:<module>:<commit>`, with source JARs. The publication convention follows Arc: `publishingVersion`, then the first seven characters of `GITHUB_SHA`, then the local commit hash. Project dependencies use the same version in POMs and Gradle metadata. `publishAllPublicationsToLocalArtifactsRepository` writes only to `build/repository`; `publishAllPublicationsToGitHubPackagesRepository` publishes to `AxieFeat/Pixzel` using the configured credentials. The adapter is included in both.
+Library coordinates are `pixzel.engine:<module>:0.1.0-layout-SNAPSHOT`, with source JARs, for `pixzel-core`, `pixzel-common` and `pixzel-arc`. All projects use the same version; an explicit publishingVersion can select another version. Maven local publication requires no credentials. GitHub Packages and Reposilite publishing are explicit opt-in only; see the [publication guide](docs/LOCAL_MAVEN_LAYOUT.md).
 
 The [included build](build-logic/README.md) supplies `pixzel.base`, `pixzel.testing`, `pixzel.publishing`, `pixzel.detekt` and `pixzel.verification` conventions. Module scripts declare their plugins and dependencies through `libs` and `projects` accessors. `check` also verifies layer boundaries and multiline KDoc.
 
@@ -70,10 +58,11 @@ Ui borrows supplied host/backend/text services and owns its tree, subscriptions 
 
 A Surface establishes coordinates and allocates no framebuffer. Host logical coordinates and framebuffer pixels remain separate; UI scale is applied once to input and rendering. Binding is explicit (`value(bind { ... })`); direct String assignment removes the old text binding. Gameplay uses masked input after UI delivery; physical input is a separate opt-in view.
 
-The runtime-tested production adapter is desktop OpenGL 4.1 on Windows. Arc GLES source compiles, but Pixzel's shader dialect has no GLES/ANGLE/Vulkan implementation. Native OS IME and screen-reader bridges, mobile/Kotlin Native and world-space UI are not supplied. TextField is a single-line, single-style editor; Text supports styled display spans. See the [capability matrix](docs/CAPABILITIES.md).
+Historical runtime verification used desktop OpenGL 4.1 on Windows. The layout build is not a new native qualification. Arc GLES source compiles, but the current adapter and native showcases require separate backend qualification. Native OS IME and screen-reader bridges, mobile/Kotlin Native and world-space UI are not supplied. TextField is a single-line, single-style editor; Text supports styled display spans. See the [capability matrix](docs/CAPABILITIES.md).
 
 ## Documentation
 
+- [Local Maven, IDE setup and publication](docs/LOCAL_MAVEN_LAYOUT.md)
 - [User guide and public examples](docs/USER_GUIDE.md)
 - [Architecture, ownership and decisions](docs/ARCHITECTURE.md)
 - [Arc renderer](docs/ARC_GRAPHICS.md), [Arc migration/delivery](docs/ARC_MIGRATION.md)

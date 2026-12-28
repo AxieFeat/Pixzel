@@ -1,6 +1,6 @@
 # Arc changes and separate delivery
 
-Current development uses the local Arc feat/vulkan checkout. See the [integration guide](ARC_VULKAN.md) for setup and run commands.
+Current layout development consumes exact Arc publications from Maven local. See the [integration guide](LOCAL_MAVEN_LAYOUT.md). The patch-delivery instructions below are historical and do not change the local build.
 
 ## Historical patch bundle
 
@@ -71,13 +71,13 @@ From the Arc review checkout:
 ./gradlew.bat :arc-opengl:graphicsRegression :arc-opengles:compileKotlin :arc-extensions:arc-font:arc-font-native:test --offline --no-daemon --console=plain
 ```
 
-For normal Pixzel builds, configure GitHub Packages credentials and use the catalog's published Arc version:
+For the current Pixzel layout, publish the separate Arc project to Maven local and use the exact catalog version; no package credentials are needed:
 
 ```powershell
 ./gradlew.bat :pixzel-demo:graphicsChecks --args=--benchmark verifyBoundaries --no-daemon --console=plain
 ```
 
-To verify a separately modified Arc source checkout, publish its library modules to a Maven repository and update the catalog to that version. Offline builds require the selected dependencies in the local Gradle cache. Native graphics checks require a desktop OpenGL 4.1 core context. The bundle verifies source reconstruction independently of those environment requirements.
+To verify a separately modified Arc source checkout, publish its library modules under the selected exact layout coordinate to Maven local. A different remotely published version requires the explicit remote dependency mode described in the integration guide. Offline builds require the selected dependencies in the local Gradle cache. Native graphics checks require a desktop OpenGL 4.1 core context. The bundle verifies source reconstruction independently of those environment requirements.
 
 New RenderContext operations have explicit unsupported defaults. OpenGL/GLES implement the supported native subset and report instance texture limits. `beginScopedPass(textureUnits = setOf(0))` snapshots once, restores in LIFO order and preserves exceptional exits; custom operations declare additional texture units. Owned render-target attachment views remain borrowed. `FrameBuffer.render` no longer clears its destination; callers requiring a clear must request one. Texture bind no longer forces nearest filtering; use a sampler. Uploads honor active initialized bytes rather than backing capacity, and old resource cleanup cannot delete colliding IDs in a new context.
 

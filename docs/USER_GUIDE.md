@@ -2,14 +2,14 @@
 
 Pixzel is a retained Kotlin/JVM UI library. Build its tree once, keep component handles, and change model state or properties when something happens. The application owns the window, graphics context and frame loop. Pixzel neither polls native events nor starts, clears or presents the application's frame.
 
-The current build uses JDK 21, Kotlin 2.4.10 and Gradle 9.6.1. See [capabilities and limits](CAPABILITIES.md) before choosing a renderer or text provider.
+The local layout build targets JDK 25 with Kotlin 2.4.21 and the reviewed Gradle 9.9.4 wrapper. See [capabilities and limits](CAPABILITIES.md) before choosing a renderer or text provider.
 
 ## Build and modules
 
-Configure the [local Arc checkout](ARC_VULKAN.md) and run the module checks.
+Configure the [local Maven Arc dependency](LOCAL_MAVEN_LAYOUT.md) and run the module checks.
 
 ```powershell
-.\gradlew.bat build verifyBoundaries :pixzel-common:stateChecks :pixzel-common:animationChecks --offline
+.\gradlew.bat build verifyLayout verifyBoundaries verifyArcResolution :pixzel-common:stateChecks :pixzel-common:animationChecks --offline
 .\gradlew.bat :pixzel-demo:preview --offline
 ```
 

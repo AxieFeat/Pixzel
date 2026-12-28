@@ -6,11 +6,11 @@ This describes the implementation in this checkout, not a cross-platform support
 
 | Area | Implemented / verified | Boundary |
 | --- | --- | --- |
-| Independent runtime | Kotlin/JVM, JDK 21; core/common/reference tests without Arc or native libraries | Kotlin Multiplatform, Android, iOS and Kotlin/Native are not implemented targets |
+| Independent runtime | Kotlin/JVM, layout target JDK 25; historical independent tests used JDK 21 without Arc or native libraries | Kotlin Multiplatform, Android, iOS and Kotlin/Native are not implemented targets |
 | Native application | Windows 11 desktop, Arc OpenGL 4.1; actual GLFW mouse/keyboard and GPU tests | Linux/macOS runtime execution is unverified; matching packaged native classifiers alone do not establish support |
 | Arc adapter dependency | Neutral Arc core/window/input/font/render contracts | pixzel-arc does not import concrete OpenGL/GLES/GLFW/LWJGL implementations; the application chooses them |
 | Arc GLES | Embedded shader profile in ArcUiBackend | Requires an Arc OpenGL ES driver and a compatible window |
-| Vulkan | ArcUiBackend on Arc feat/vulkan | Windows desktop with GLFW or SDL, see [integration](ARC_VULKAN.md) |
+| Vulkan | ArcUiBackend, historical feat/vulkan work | Windows desktop with GLFW or SDL, see [local integration guide](LOCAL_MAVEN_LAYOUT.md) |
 | Input | Ordered pointer/mouse, fractional wheel, keyboard/repeat, Unicode commit, masked gameplay polling | Touch/stylus IDs/types are contracts; native multitouch/gamepad adapters are not supplied |
 | Navigation | Tab, directional focus, explicit navigation commands, component keyboard behavior | Applications supply gamepad-to-command mapping |
 | IME | Preedit/selection/replacement/commit/cancel and candidate-caret contracts exercised with TestHost | ArcUiHost advertises imeComposition=false and imeCaret=false; no native Windows/macOS/Linux composition bridge |
