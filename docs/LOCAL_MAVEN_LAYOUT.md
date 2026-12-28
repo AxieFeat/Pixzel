@@ -22,15 +22,29 @@ Group остаётся **pixzel.engine**; локальная версия все
 Сначала в отдельном актуальном Arc layout checkout опубликуйте в Maven local все нужные библиотеки с общей версией 1.0-layout-SNAPSHOT. Пользовательская копия Arc остаётся отдельной.
 
 ```powershell
-.\gradlew.bat publishToMavenLocal
+$arcTasks = @(
+    ':arc-annotations:publishToMavenLocal'
+    ':arc-core:publishToMavenLocal'
+    ':arc-common:publishToMavenLocal'
+    ':arc-glfw:publishToMavenLocal'
+    ':arc-egl-common:publishToMavenLocal'
+    ':arc-sdl:publishToMavenLocal'
+    ':arc-opengl:publishToMavenLocal'
+    ':arc-vulkan:publishToMavenLocal'
+    ':arc-extensions:arc-font:arc-font-core:publishToMavenLocal'
+    ':arc-extensions:arc-font:arc-font-native:publishToMavenLocal'
+    ':arc-extensions:arc-input:arc-input-core:publishToMavenLocal'
+    ':arc-extensions:arc-input:arc-input-common:publishToMavenLocal'
+)
+.\gradlew.bat "-PpublishingVersion=1.0-layout-SNAPSHOT" @arcTasks
 ```
 
-Если вы используете отдельный локальный Maven каталог для тестирования, передавайте стандартный системный параметр -Dmaven.repo.local в обеих сборках одинаково:
+Список из 12 задач соответствует Arc local-maven_ru.md на 5c73abad. Не заменяйте его общей задачей publishToMavenLocal для всего Arc: точная версия явно выбирает локальный desktop/Wasm профиль и исключает ненужные платформы, а полный набор проектов содержит отдельные backend задачи. Если вы используете отдельный локальный Maven каталог для тестирования, передавайте стандартный системный параметр -Dmaven.repo.local в обеих сборках одинаково:
 
 ```powershell
 $repo = 'E:\LocalMaven'
 # В отдельном Arc checkout
-.\gradlew.bat "-Dmaven.repo.local=$repo" publishToMavenLocal
+.\gradlew.bat "-Dmaven.repo.local=$repo" "-PpublishingVersion=1.0-layout-SNAPSHOT" @arcTasks
 # В Pixzel checkout
 .\gradlew.bat "-Dmaven.repo.local=$repo" verifyArcResolution
 ```
