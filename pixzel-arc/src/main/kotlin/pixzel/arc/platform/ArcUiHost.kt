@@ -25,6 +25,7 @@ import pixzel.platform.HostMetrics
 import pixzel.platform.PlatformCapabilities
 import pixzel.platform.UiHost
 import pixzel.resource.Subscription
+import pixzel.surface.Insets
 import pixzel.surface.Size
 import pixzel.surface.Vec2
 import kotlin.time.Duration.Companion.nanoseconds
@@ -38,9 +39,11 @@ class ArcUiHost private constructor(private val window: Window) : UiHost {
     override val hostId = "arc:${System.identityHashCode(window)}"
     override val metrics: HostMetrics
         get() = window.metrics.let {
+            val safe = it.safeArea
             HostMetrics(
                 Size(it.logicalWidth.toFloat(), it.logicalHeight.toFloat()),
                 Size(it.framebufferWidth.toFloat(), it.framebufferHeight.toFloat()),
+                safeInsets = Insets(safe.left, safe.top, safe.right, safe.bottom),
                 focused = it.focused,
                 minimized = it.minimized,
                 generation = it.generation
