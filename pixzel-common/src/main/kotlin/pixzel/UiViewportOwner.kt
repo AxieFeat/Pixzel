@@ -107,7 +107,8 @@ internal class UiViewportOwner(private val ui: SimpleUi) {
     fun frame(fresh: HostMetrics, settings: UiSettings, rootSize: Size): FrameInfo? {
         val view = selected ?: return null
         val coherentPlacement = placed == view && view.logicalSize == rootSize
-        if (!coherentPlacement || view.host != fresh || !view.matches(settings) || !view.host.drawable) return null
+        if (!coherentPlacement) return null
+        if (view.host != fresh || !view.matches(settings) || !view.host.drawable) return null
 
         return view.frame()
     }
