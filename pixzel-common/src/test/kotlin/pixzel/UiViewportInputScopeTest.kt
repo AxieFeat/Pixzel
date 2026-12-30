@@ -151,7 +151,7 @@ class UiViewportInputScopeTest {
         ui.root.background = Painter { _, _ ->
             if (!paintAttempt) {
                 paintAttempt = true
-                host.queue(KeyEvent(Key.B, KeyAction.DOWN))
+                host.queue(KeyEvent(Key.X, KeyAction.DOWN))
                 val failure = runCatching { host.drainEvents() }.exceptionOrNull()
                 check(failure?.message == "Input delivery is not allowed during layout or paint")
             }
