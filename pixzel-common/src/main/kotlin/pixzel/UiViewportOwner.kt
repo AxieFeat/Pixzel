@@ -50,13 +50,14 @@ internal class UiViewportOwner(private val ui: SimpleUi) {
 
     /**
      * Capture fresh geometry within the admitted delivery's observation boundary.
+     * A non-drawable host retains its observation but cannot place geometry for positional routing.
      */
     fun prepareInput(): Boolean {
         check(inputActive)
         if (ui.lifecycle == UiLifecycle.CLOSED) return false
         capture(ui.host.metrics)
 
-        return settle()
+        return drawable && settle()
     }
 
     /**

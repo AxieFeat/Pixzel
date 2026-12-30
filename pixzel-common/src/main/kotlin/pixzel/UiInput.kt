@@ -94,7 +94,10 @@ internal class UiInput(private val ui: SimpleUi) {
 
     private fun dispatchObserved(original: InputEvent, prepared: Boolean): Boolean {
         if (ui.lifecycle == UiLifecycle.CLOSED || ui.closing) return false
-        captures.cancel { !ui.effective(it) }
+        val focusLost = original is WindowFocus && !original.focused
+        // Focus loss already cancels every capture inside its mandatory cleanup block below.
+        val suspendCaptures = !ui.viewport.drawable && !focusLost
+        captures.cancel { suspendCaptures || !ui.effective(it) }
         if (ui.lifecycle == UiLifecycle.CLOSED || ui.closing) return false
         val event = pointer.prepare(original, prepared) ?: return false
         if (event is WindowFocus && !event.focused) {
