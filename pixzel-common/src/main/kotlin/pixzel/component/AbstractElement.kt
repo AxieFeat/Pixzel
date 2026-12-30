@@ -5,6 +5,7 @@ import pixzel.DiagnosticSeverity
 import pixzel.ErrorDecision
 import pixzel.Ui
 import pixzel.UiFailure
+import pixzel.currentViewport
 import pixzel.graphics.Canvas
 import pixzel.graphics.Rectangle
 import pixzel.graphics.Shape
@@ -189,6 +190,7 @@ abstract class AbstractElement(final override val id: String = "") : Element {
     private var measureDirty = true
     private var cachedConstraints: Constraints? = null
     private var cachedTextScale = 0f
+    private var cachedRootSize = Size.ZERO
     private var cachedPlaceable: Placeable? = null
     private var lastInvalidation = Invalidation.TREE
     final override val inspection get() = ElementInspection(path(), cachedConstraints, cachedPlaceable?.size, lastInvalidation)
@@ -320,17 +322,22 @@ abstract class AbstractElement(final override val id: String = "") : Element {
     override fun measure(constraints: Constraints): Placeable {
         check(!measuring) { "Measurement cycle at ${path()}" }
 
+        val owner = ui
+        val viewport = owner?.currentViewport()
+        val rootSize = viewport?.logicalSize ?: Size.ZERO
         val constraints = portalTarget?.let { target ->
-            val owner = ui
             val box = target.surface.contentBox
-            val w = if (box.width > 0) box.width else owner?.let { it.host.metrics.logicalSize.width / it.settings.uiScale } ?: constraints.maxWidth
-            val h =
-                if (box.height > 0) box.height else owner?.let { it.host.metrics.logicalSize.height / it.settings.uiScale } ?: constraints.maxHeight
+            val w = if (box.width > 0) box.width else if (owner != null) rootSize.width else constraints.maxWidth
+            val h = if (box.height > 0) box.height else if (owner != null) rootSize.height else constraints.maxHeight
             Constraints(maxWidth = w, maxHeight = h)
         } ?: constraints
-        val textScale = ui?.settings?.textScale ?: 1f
-        if (ui != null && !measureDirty && cachedConstraints == constraints && cachedTextScale == textScale) return cachedPlaceable!!
+        val textScale = viewport?.textScale ?: 1f
+        if (!measureDirty && owner != null && cachedConstraints == constraints && cachedTextScale == textScale && cachedRootSize == rootSize) {
+            return cachedPlaceable!!
+        }
 
+        // Consume only the pending invalidation; a callback's new invalidation must survive this measure.
+        measureDirty = false
         measuring = true
         measureCount++
         try {
@@ -358,11 +365,7 @@ abstract class AbstractElement(final override val id: String = "") : Element {
             val visible = children.filter { it.visibility != Visibility.COLLAPSED && it.portalTarget == null }
             val portals = children.filter { it.visibility != Visibility.COLLAPSED && it.portalTarget != null }
 
-            val owner = ui
-            val rootSize =
-                owner?.let { Size(it.host.metrics.logicalSize.width / it.settings.uiScale, it.host.metrics.logicalSize.height / it.settings.uiScale) }
-                    ?: Size.ZERO
-            var env = LayoutEnvironment(ui?.settings?.textScale ?: 1f, rootSize)
+            var env = LayoutEnvironment(textScale, rootSize)
             if (fixedW != null && fixedH != null) {
                 val content = pad.inset(Rect(0f, 0f, fixedW, fixedH)).size
                 env = env.copy(
@@ -458,8 +461,11 @@ abstract class AbstractElement(final override val id: String = "") : Element {
             cachedPlaceable = result
             cachedConstraints = constraints
             cachedTextScale = textScale
-            measureDirty = false
+            cachedRootSize = rootSize
             return result
+        } catch (error: Throwable) {
+            measureDirty = true
+            throw error
         } finally {
             measuring = false
         }

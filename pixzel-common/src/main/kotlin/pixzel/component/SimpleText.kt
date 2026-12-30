@@ -10,6 +10,7 @@ import pixzel.layout.Constraints
 import pixzel.layout.unit.Dp
 import pixzel.resource.Subscription
 import pixzel.state.Binding
+import pixzel.selectedTextScale
 import pixzel.surface.Rect
 import pixzel.surface.Size
 import pixzel.surface.Vec2
@@ -171,7 +172,7 @@ internal open class SimpleText(id: String) : AbstractElement(id), Text {
             width = if (wrap) availableWidth else Float.POSITIVE_INFINITY,
             wrap = wrap,
             maxLines = maxLines,
-            textScale = ui?.settings?.textScale ?: 1f,
+            textScale = ui?.selectedTextScale() ?: 1f,
             spans = spans,
             direction = direction,
             locale = locale
@@ -186,9 +187,10 @@ internal open class SimpleText(id: String) : AbstractElement(id), Text {
     private fun prepare() {
         val owner = ui ?: return
         val viewport = surface.contentBox.size
+        val textScale = owner.selectedTextScale()
         val changedLayout =
             full == null || preparedRevision != textRevision || cachedViewport != viewport ||
-            preparedTextScale != owner.settings.textScale || preparedService !== owner.text
+            preparedTextScale != textScale || preparedService !== owner.text
         if (changedLayout) {
             val request = TextRequest(
                 displayValue(),
@@ -196,7 +198,7 @@ internal open class SimpleText(id: String) : AbstractElement(id), Text {
                 width = if (wrap) viewport.width else Float.POSITIVE_INFINITY,
                 wrap = wrap,
                 maxLines = maxLines,
-                textScale = owner.settings.textScale,
+                textScale = textScale,
                 spans = spans,
                 direction = direction,
                 locale = locale
@@ -207,7 +209,7 @@ internal open class SimpleText(id: String) : AbstractElement(id), Text {
             runtime.reset()
             cachedViewport = viewport
             preparedRevision = textRevision
-            preparedTextScale = owner.settings.textScale
+            preparedTextScale = textScale
             preparedService = owner.text
         }
         val policy = overflow

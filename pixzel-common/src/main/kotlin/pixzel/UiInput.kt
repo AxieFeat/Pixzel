@@ -29,7 +29,8 @@ import kotlin.math.abs
  */
 internal class UiInput(private val ui: SimpleUi) {
 
-    private var pointer: Vec2? = null
+    private var hostPointer: Vec2? = null
+    private var dispatching = false
     var inputMode = InputMode.POINTER
         private set
     private val captures = mutableMapOf<Int, Element>()
@@ -56,7 +57,8 @@ internal class UiInput(private val ui: SimpleUi) {
 
     fun hitTest(point: Vec2): Element? {
         ui.assertThread()
-        ui.layoutIfNeeded()
+        if (!ui.layoutIfNeeded()) return null
+
         return hit(ui.root, point)
     }
 
@@ -71,7 +73,8 @@ internal class UiInput(private val ui: SimpleUi) {
         ui.assertMutable()
         if (ui.lifecycle == UiLifecycle.CLOSED || ui.closing) return false
         inputMode = InputMode.NAVIGATION
-        ui.layoutIfNeeded()
+        if (!ui.layoutIfNeeded()) return false
+
         return when (command) {
             NavigationCommand.NEXT -> ui.focus.move(true)
             NavigationCommand.PREVIOUS -> ui.focus.move(false)
@@ -93,7 +96,7 @@ internal class UiInput(private val ui: SimpleUi) {
     }
 
     fun hover() {
-        val target = pointer?.let { hit(ui.root, it, includeDisabled = true) }
+        val target = pointerInRoot()?.let { hit(ui.root, it, includeDisabled = true) }
         val next = generateSequence(target) { it.parent }.toSet()
         val leaving = (hovered - next).filter { !it.isDisposed }
         val entering = (next - hovered).toList()
@@ -112,25 +115,59 @@ internal class UiInput(private val ui: SimpleUi) {
         failure?.let { throw it }
     }
 
+    /**
+     * Reproject after a hover callback changes actual placement, without duplicating stable hover notifications.
+     * Layout work shares the enclosing input/frame's bounded settling budget.
+     */
+    fun settleHover(): Boolean {
+        while (ui.settleLayout()) {
+            val version = ui.layoutVersion
+            hover()
+            if (ui.lifecycle == UiLifecycle.CLOSED || ui.closing || !ui.settleLayout()) return false
+            if (ui.layoutVersion == version) return true
+        }
+
+        return false
+    }
+
     fun dispatch(original: InputEvent): Boolean {
         ui.assertThread()
         if (ui.lifecycle == UiLifecycle.CLOSED || ui.closing) return false
-        when (original) {
-            is PointerEvent, is WheelEvent -> inputMode = InputMode.POINTER
-            is KeyEvent, is TextCommit, is Composition -> inputMode = InputMode.KEYBOARD
+        check(!dispatching) { "Recursive Ui input delivery" }
+        ui.beginInputViewport()
+        dispatching = true
+        try {
+            when (original) {
+                is PointerEvent, is WheelEvent -> inputMode = InputMode.POINTER
+                is KeyEvent, is TextCommit, is Composition -> inputMode = InputMode.KEYBOARD
+            }
+            return dispatchObserved(original, ui.prepareInputViewport())
+        } finally {
+            ui.finishInputViewport()
+            dispatching = false
         }
-        ui.layoutIfNeeded()
+    }
+
+    private fun dispatchObserved(original: InputEvent, prepared: Boolean): Boolean {
+        if (ui.lifecycle == UiLifecycle.CLOSED || ui.closing) return false
         cancelCaptures { !ui.effective(it) }
+        if (ui.lifecycle == UiLifecycle.CLOSED || ui.closing) return false
+        val ready = prepared && ui.settleLayout()
+        if (original is PointerEvent) {
+            hostPointer = if (original.action == PointerAction.LEAVE) null else original.position
+            if (!ready || !settleHover()) return false
+        }
+        val scale = ui.placedUiScale
         val event = when (original) {
-            is PointerEvent -> original.copy(position = Vec2(original.position.x / ui.settings.uiScale, original.position.y / ui.settings.uiScale))
-            is WheelEvent -> original.copy(position = Vec2(original.position.x / ui.settings.uiScale, original.position.y / ui.settings.uiScale))
+            is PointerEvent -> if (ready && scale != null) original.copy(position = project(original.position, scale)) else return false
+            is WheelEvent -> if (ready && scale != null) original.copy(position = project(original.position, scale)) else return false
             else -> original
         }
         if (event is WindowFocus && !event.focused) {
             consumedKeys.clear()
             var failure: Throwable? = null
             try {
-                pointer = null
+                hostPointer = null
                 hover()
             } catch (error: Throwable) {
                 failure = error
@@ -151,10 +188,6 @@ internal class UiInput(private val ui: SimpleUi) {
         if (event is KeyEvent && event.key == Key.TAB) {
             if (event.action == KeyAction.DOWN) ui.focus.move(!event.modifiers.shift)
             return true
-        }
-        if (event is PointerEvent) {
-            pointer = if (event.action == PointerAction.LEAVE) null else event.position
-            hover()
         }
         val position = when (event) {
             is PointerEvent -> event.position
@@ -239,7 +272,7 @@ internal class UiInput(private val ui: SimpleUi) {
             if (!node.isDisposed) {
                 try {
                     val flags = RoutingFlags()
-                    val event = PointerEvent(PointerAction.CANCEL, pointer ?: Vec2.ZERO, pointerId = id)
+                    val event = PointerEvent(PointerAction.CANCEL, pointerInRoot() ?: Vec2.ZERO, pointerId = id)
                     val route = generateSequence(node as Element?) { it.parent }.toList().asReversed()
                     fun deliver(current: Element, phase: EventPhase) {
                         if (!current.isDisposed) current.dispatch(
@@ -297,7 +330,12 @@ internal class UiInput(private val ui: SimpleUi) {
         failure?.let { throw it }
     }
 
+    private fun project(position: Vec2, scale: Float): Vec2 = Vec2(position.x / scale, position.y / scale)
+
+    private fun pointerInRoot(): Vec2? = hostPointer?.let { position -> ui.placedUiScale?.let { project(position, it) } }
+
     fun clearState() {
+        hostPointer = null
         captures.clear()
         captureButtons.clear()
         consumedKeys.clear()

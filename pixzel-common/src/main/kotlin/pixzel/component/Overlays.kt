@@ -1,6 +1,7 @@
 package pixzel.component
 
 import pixzel.Ui
+import pixzel.currentViewport
 import pixzel.dsl.ContentScope
 import pixzel.graphics.Rectangle
 import pixzel.graphics.RoundedRectangle
@@ -93,8 +94,9 @@ class Popup private constructor(private val ui: Ui, private val anchor: Element,
         element.portalTarget = ui.root
         element.layer = Layer.OVERLAY
         element.pointerPolicy = PointerPolicy.AUTO
-        element.layout.maxWidth = (ui.host.metrics.logicalSize.width / ui.settings.uiScale).dp
-        element.layout.maxHeight = (ui.host.metrics.logicalSize.height / ui.settings.uiScale).dp
+        val size = ui.currentViewport().logicalSize
+        element.layout.maxWidth = size.width.dp
+        element.layout.maxHeight = size.height.dp
         element.background = Painter { c, ctx -> c.fill(RoundedRectangle(6f), ctx.bounds, Solid(0x202B3AFF.rgba)) }
         anchor.add(element)
         outside = ui.overlays.register(element, dismissOnOutside = dismissOutside) { close() }

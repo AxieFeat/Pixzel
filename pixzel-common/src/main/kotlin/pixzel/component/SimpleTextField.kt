@@ -18,6 +18,8 @@ import pixzel.input.PointerEvent
 import pixzel.input.PointerPolicy
 import pixzel.input.TextCommit
 import pixzel.layout.unit.dp
+import pixzel.placedViewportScale
+import pixzel.selectedTextScale
 import pixzel.surface.Insets
 import pixzel.surface.Rect
 import pixzel.surface.Transform
@@ -304,7 +306,7 @@ internal class SimpleTextField(id: String) : SimpleText(id), TextField {
     }
 
     private fun fieldRequest(display: String) =
-        TextRequest(display, style, direction = direction, locale = locale, textScale = ui?.settings?.textScale ?: 1f)
+        TextRequest(display, style, direction = direction, locale = locale, textScale = ui?.selectedTextScale() ?: 1f)
 
     private fun textOrigin(layout: TextLayout): Vec2 {
         return layout.alignedOrigin(surface.contentBox, horizontalAlignment, verticalAlignment) - Vec2(caretOffset, 0f)
@@ -319,13 +321,13 @@ internal class SimpleTextField(id: String) : SimpleText(id), TextField {
         val changed = super.update(delta)
         val owner = ui ?: return changed
         if (state.focused && owner.host.capabilities.imeCaret) {
+            val scale = owner.placedViewportScale() ?: return changed
             val display = displayValue()
             val shaped = shaped(fieldRequest(display))
             val caret = shaped.caret(displayCaret().coerceAtMost(display.length))
             updateCaretOffset(caret.position.x)
             val origin = textOrigin(shaped) + caret.position
             val root = surface.mapRect(Rect(origin.x, origin.y, 1f, caret.height))
-            val scale = owner.settings.uiScale
             val rect = Rect(root.x * scale, root.y * scale, root.width * scale, root.height * scale)
             if (lastImeCaret != rect) {
                 owner.host.setImeCaret(rect)

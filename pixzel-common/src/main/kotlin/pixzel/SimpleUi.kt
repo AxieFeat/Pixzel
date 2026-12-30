@@ -6,7 +6,6 @@ import pixzel.component.Invalidation
 import pixzel.component.SimpleOverlayManager
 import pixzel.component.Visibility
 import pixzel.graphics.DrawCommand
-import pixzel.graphics.FrameInfo
 import pixzel.graphics.RenderMetrics
 import pixzel.graphics.RenderMetricsProvider
 import pixzel.graphics.UiBackend
@@ -16,8 +15,6 @@ import pixzel.layout.unit.fillAvailable
 import pixzel.platform.HostMetrics
 import pixzel.platform.UiHost
 import pixzel.style.Theme
-import pixzel.surface.Insets
-import pixzel.surface.Size
 import pixzel.surface.Vec2
 import pixzel.text.TextService
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -73,8 +70,10 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
     private var treeDirty = true
     private var paintDirty = true
 
-    private var metrics: HostMetrics? = null
-    private var appliedUiScale = 0f
+    private val viewport = UiViewportOwner()
+    private var frameViewportActive = false
+    private var inputViewportActive = false
+    private val observationActive get() = frameViewportActive || inputViewportActive || layingOut
     private var commands: List<DrawCommand> = emptyList()
     override val inputMode get() = input.inputMode
     override val capturedPointers get() = input.capturedPointers
@@ -188,19 +187,102 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
         treeDirty = false
     }
 
-    internal fun layoutIfNeeded() {
-        if (!layoutDirty || lifecycle == UiLifecycle.CLOSED) return
+    /**
+     * Direct queries outside a latched frame or delivered event sample fresh metrics.
+     */
+    internal fun layoutIfNeeded(): Boolean {
+        if (lifecycle == UiLifecycle.CLOSED || layingOut) return false
+        if (!observationActive) {
+            if (!inFrame) layoutPasses = 0
+            captureViewport(host.metrics)
+        }
 
+        return settleLayout()
+    }
+
+    /**
+     * Admit ordered delivery only outside placement and painting, before input state or handlers can change.
+     */
+    internal fun beginInputViewport() {
+        check(!inputViewportActive) { "Recursive input viewport observation" }
+        check(!layingOut && !painting) { "Input delivery is not allowed during layout or paint" }
+        inputViewportActive = true
+        if (!inFrame) layoutPasses = 0
+    }
+
+    /**
+     * Capture fresh geometry within the admitted delivery's observation boundary.
+     */
+    internal fun prepareInputViewport(): Boolean {
+        check(inputViewportActive)
+        if (lifecycle == UiLifecycle.CLOSED) return false
+        captureViewport(host.metrics)
+
+        return settleLayout()
+    }
+
+    /**
+     * End the explicit observation after all ordered input callbacks, even on failure.
+     */
+    internal fun finishInputViewport() {
+        inputViewportActive = false
+    }
+
+    internal val placedUiScale: Float? get() = viewport.placed?.scale
+    internal val coherentPlacedUiScale: Float?
+        get() = placedUiScale.takeUnless { layoutDirty || layingOut || viewport.placed != viewport.selected }
+
+    /**
+     * Built-in components use the same selected viewport throughout measurement and frame work.
+     * Outside those boundaries a direct component operation samples the host once.
+     */
+    internal fun currentViewport(): UiViewport =
+        if (observationActive) checkNotNull(viewport.selected) else UiViewport(host.metrics, settings)
+
+    internal val selectedTextScale: Float
+        get() = if (observationActive) checkNotNull(viewport.selected).textScale else settings.textScale
+
+    private fun captureViewport(metrics: HostMetrics) {
+        if (lifecycle == UiLifecycle.CLOSED) return
+        val next = UiViewport(metrics, settings)
+        if (viewport.selected != next) {
+            root.layout.padding = next.padding
+            layoutDirty = true
+        }
+        // Padding invalidation succeeded before retaining the corresponding immutable observation.
+        viewport.select(next)
+    }
+
+    /**
+     * Settle only the selected host observation, including local invalidations from input callbacks.
+     */
+    internal fun settleLayout(): Boolean {
+        while (lifecycle != UiLifecycle.CLOSED && !layingOut) {
+            val captured = viewport.selected ?: return false
+            if (!captured.matches(settings)) captureViewport(captured.host)
+            val selected = viewport.selected ?: return false
+            if (!layoutDirty && viewport.placed == selected) return true
+            performLayout(selected)
+            if (lifecycle == UiLifecycle.CLOSED) return false
+            if (!layoutDirty && viewport.selected == selected && selected.matches(settings)) {
+                viewport.commit(selected)
+
+                return true
+            }
+        }
+
+        return false
+    }
+
+    private fun performLayout(selected: UiViewport) {
         check(++layoutPasses <= 16) { "Layout/input/style dependency did not settle within 16 passes" }
-        val m = host.metrics
-        val size = Size(m.logicalSize.width / settings.uiScale, m.logicalSize.height / settings.uiScale)
         layoutDirty = false
         val before = nodes().filterIsInstance<AbstractElement>().sumOf { it.measureCount }
         layoutVersion++
-        rebuildGeometryTree()
         layingOut = true
         try {
-            root.measure(Constraints.fixed(size)).place(Vec2.ZERO)
+            rebuildGeometryTree()
+            root.measure(Constraints.fixed(selected.logicalSize)).place(Vec2.ZERO)
 
             // A portal waits until its target's geometry is committed, even if tree order differs.
             var committed = 0
@@ -248,7 +330,7 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
     override fun frame(delta: Duration) {
         assertThread()
         check(lifecycle != UiLifecycle.CLOSED) { "Cannot frame a closed Ui" }
-        check(!inFrame) { "Recursive Ui.frame" }
+        check(!inFrame && !inputViewportActive) { "Recursive Ui.frame or frame during input delivery" }
         require(delta.isFinite() && !delta.isNegative())
 
         inFrame = true
@@ -261,23 +343,10 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
                 if (lifecycle == UiLifecycle.CLOSED) return
             }
 
-            var next = host.metrics
-            fun applyMetrics() {
-                if (metrics != next || appliedUiScale != settings.uiScale) {
-                    metrics = next
-                    appliedUiScale = settings.uiScale
-                    root.layout.padding = Insets(
-                        next.safeInsets.left / settings.uiScale,
-                        next.safeInsets.top / settings.uiScale,
-                        next.safeInsets.right / settings.uiScale,
-                        next.safeInsets.bottom / settings.uiScale
-                    )
-                    layoutDirty = true
-                }
-            }
-
-            applyMetrics()
-            if (!next.drawable) {
+            captureViewport(host.metrics)
+            if (lifecycle == UiLifecycle.CLOSED) return
+            frameViewportActive = true
+            if (viewport.selected?.host?.drawable != true) {
                 if (lifecycle != UiLifecycle.SUSPENDED) input.cancelCaptures()
                 if (lifecycle == UiLifecycle.CLOSED) return
                 lifecycle = UiLifecycle.SUSPENDED
@@ -302,22 +371,22 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
 
             val resumed = lifecycle == UiLifecycle.SUSPENDED
             lifecycle = UiLifecycle.ACTIVE
-            layoutIfNeeded()
+            if (!layoutIfNeeded()) return
             host.drainEvents()
             if (lifecycle == UiLifecycle.CLOSED) return
 
-            next = host.metrics
-            applyMetrics()
-            if (!next.drawable) {
+            captureViewport(host.metrics)
+            if (lifecycle == UiLifecycle.CLOSED) return
+            if (viewport.selected?.host?.drawable != true) {
                 input.cancelCaptures()
                 if (lifecycle != UiLifecycle.CLOSED) lifecycle = UiLifecycle.SUSPENDED
                 return
             }
 
-            layoutIfNeeded()
+            if (!layoutIfNeeded()) return
             input.cancelCaptures { !effective(it) }
             if (focus.focused?.let { !effective(it) } == true) focus.clear()
-            input.hover()
+            if (!input.settleHover()) return
 
             var all = nodes()
             var updatePass = 0
@@ -325,6 +394,7 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
             // Newly materialized nodes get a zero-time pass; elapsed time is advanced only once.
             do {
                 check(++updatePass <= 16) { "Animation/materialization/layout updates did not settle within 16 passes" }
+                val updateLayoutVersion = layoutVersion
                 for (element in all) {
                     if (!visibleAttached(element)) continue
                     val step = if (resumed || updatePass > 1) Duration.ZERO else delta
@@ -352,9 +422,9 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
                     }
                     if (lifecycle == UiLifecycle.CLOSED) return
                 }
-                if (!layoutDirty) break
-                layoutIfNeeded()
-                input.hover()
+                if (!layoutDirty && updateLayoutVersion == layoutVersion) break
+                if (!layoutIfNeeded()) return
+                if (!input.settleHover()) return
                 all = nodes()
             } while (true)
 
@@ -371,16 +441,20 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
                 paintDirty = false
             }
 
-            session.submit(
-                FrameInfo(
-                    root.surface.bounds.size,
-                    next.framebufferSize,
-                    Vec2(next.framebufferSize.width / root.surface.bounds.width, next.framebufferSize.height / root.surface.bounds.height),
-                    next.generation
-                ), commands
-            )
+            // The final fresh observation is a fence only. Never assemble a frame from mixed host generations.
+            val fresh = host.metrics
+            if (lifecycle == UiLifecycle.CLOSED) return
+            val currentGeneration = backend.resourceGeneration
+            if (lifecycle == UiLifecycle.CLOSED) return
+            val frame = viewport.frame(fresh, settings, root.surface.bounds.size)
+            if (layoutDirty || frame == null || currentGeneration != sessionGeneration) {
+                layoutDirty = true
+                return
+            }
+            session.submit(frame, commands)
             statistics = FrameStatistics(all.size, measuredNodes, painted, commands.size, layoutPasses, all.count(::visibleAttached))
         } finally {
+            frameViewportActive = false
             inFrame = false
         }
     }

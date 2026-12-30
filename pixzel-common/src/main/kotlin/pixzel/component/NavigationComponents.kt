@@ -1,6 +1,7 @@
 package pixzel.component
 
 import pixzel.Ui
+import pixzel.currentViewport
 import pixzel.input.InputBehavior
 import pixzel.input.Key
 import pixzel.input.KeyAction
@@ -179,7 +180,7 @@ class Menu<T> private constructor(
         viewport.layout.width = fillAvailable
         viewport.layout.height = wrapContent
         val rootHeight = ui.root.surface.contentBox.height.takeIf { it > 0f }
-            ?: ((ui.host.metrics.logicalSize.height - ui.host.metrics.safeInsets.vertical) / ui.settings.uiScale)
+            ?: ui.currentViewport().safeArea.height
         viewport.layout.maxHeight = (rootHeight - 8f).coerceAtLeast(0f).dp
         val column = ui.components.surface("menu-items")
         column.layout.width = fillAvailable

@@ -2,6 +2,7 @@ package pixzel.component
 
 import pixzel.Ui
 import pixzel.UiLifecycle
+import pixzel.currentViewport
 import pixzel.dsl.ContentScope
 import pixzel.graphics.RoundedRectangle
 import pixzel.graphics.Solid
@@ -15,7 +16,6 @@ import pixzel.layout.unit.fillAvailable
 import pixzel.layout.unit.wrapContent
 import pixzel.surface.Insets
 import pixzel.surface.Placement
-import pixzel.surface.Rect
 import pixzel.surface.ReferenceBox
 import pixzel.surface.Vec2
 import kotlin.time.Duration
@@ -156,13 +156,7 @@ class NotificationHost private constructor(
     }
 
     private fun fitViewport() {
-        val metrics = owner.host.metrics
-        val scale = owner.settings.uiScale
-        val safe = Rect(
-            metrics.safeInsets.left / scale, metrics.safeInsets.top / scale,
-            ((metrics.logicalSize.width - metrics.safeInsets.horizontal) / scale).coerceAtLeast(0f),
-            ((metrics.logicalSize.height - metrics.safeInsets.vertical) / scale).coerceAtLeast(0f)
-        )
+        val safe = owner.currentViewport().safeArea
         val insetX = minOf(24f, ((safe.width - minOf(320f, safe.width)) / 2).coerceAtLeast(0f))
         val insetY = minOf(24f, ((safe.height - minOf(72f, safe.height)) / 2).coerceAtLeast(0f))
         val availableWidth = (safe.width - insetX * 2).coerceAtLeast(0f)
