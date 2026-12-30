@@ -30,6 +30,14 @@ integration without changing the public host, backend or render-session APIs.
   its own selected observation; this does not add an event-specific geometry
   history or make cross-owner sampling atomic.
 
+## Ownership
+
+One viewport owner retains the observation, placed geometry and input/frame
+scope while the UI performs actual layout. Ordered input tracks consumed key
+identity; spatial hover, pointer captures and each actual event route have
+separate focused owners. Mandatory cleanup preserves the first failure and
+later distinct suppressed errors without skipping remaining cleanup.
+
 ## Verification
 
 The source regression fixture uses the public host/input/layout/frame APIs and

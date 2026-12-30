@@ -33,7 +33,7 @@ import kotlin.time.Duration
 class UiViewportInputScopeTest {
 
     @Test
-    fun directHostDeliveryLatchesNestedQueriesAndRetargetsHoverAfterScaleCallback() {
+    fun inputScopeRetargetsHover() {
         val delegate = TestHost.of(400, 300)
         var armed = false
         var reads = 0
@@ -92,7 +92,7 @@ class UiViewportInputScopeTest {
     }
 
     @Test
-    fun transientTextScaleChangeInsideMeasureCannotLeakIntoChildShapeCache() {
+    fun textScaleIsLatched() {
         val requests = mutableListOf<Float>()
         val delegate = FixedFontTextService.of()
         val text = object : TextService by delegate {
@@ -131,7 +131,7 @@ class UiViewportInputScopeTest {
     }
 
     @Test
-    fun hostDeliveryFromLayoutOrPaintIsRejectedBeforeInputStateOrRouting() {
+    fun rejectInputDuringLayoutPaint() {
         val host = TestHost.of()
         val ui = ui(host, RecordingBackend.of(), FixedFontTextService.of())
         var routed = 0

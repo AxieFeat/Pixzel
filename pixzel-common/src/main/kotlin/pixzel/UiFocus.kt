@@ -60,7 +60,7 @@ internal class UiFocus(private val ui: SimpleUi) : FocusManager {
 
     override fun move(direction: NavigationDirection): Boolean {
         ui.assertMutable()
-        if (!ui.layoutIfNeeded()) return false
+        if (!ui.viewport.query()) return false
         val origin = focused?.takeIf(ui::effective) ?: return move(true)
         val from = origin.surface.mapRect(Rect(0f, 0f, origin.surface.bounds.width, origin.surface.bounds.height))
         val x = from.x + from.width / 2

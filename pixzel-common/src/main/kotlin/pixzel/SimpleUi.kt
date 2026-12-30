@@ -12,7 +12,6 @@ import pixzel.graphics.UiBackend
 import pixzel.input.NavigationCommand
 import pixzel.layout.Constraints
 import pixzel.layout.unit.fillAvailable
-import pixzel.platform.HostMetrics
 import pixzel.platform.UiHost
 import pixzel.style.Theme
 import pixzel.surface.Vec2
@@ -66,28 +65,28 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
         private set
     override var statistics = FrameStatistics()
         private set
-    private var layoutDirty = true
+    internal var layoutDirty = true
     private var treeDirty = true
     private var paintDirty = true
 
-    private val viewport = UiViewportOwner()
-    private var frameViewportActive = false
-    private var inputViewportActive = false
-    private val observationActive get() = frameViewportActive || inputViewportActive || layingOut
+    internal val viewport = UiViewportOwner(this)
     private var commands: List<DrawCommand> = emptyList()
     override val inputMode get() = input.inputMode
-    override val capturedPointers get() = input.capturedPointers
+    override val capturedPointers get() = input.captures.snapshot
 
-    private var inFrame = false
-    private var painting = false
+    internal var inFrame = false
+        private set
+    internal var painting = false
+        private set
 
     @Volatile
     internal var closing = false
         private set
-    private var layingOut = false
+    internal var layingOut = false
+        private set
     private val deferredPlacements = mutableListOf<DeferredPlacement>()
 
-    private var layoutPasses = 0
+    internal var layoutPasses = 0
     private var measuredNodes = 0
     private var portalChildren: Map<Element, List<Element>> = emptyMap()
     private var treeOrder: Map<Element, Int> = emptyMap()
@@ -188,93 +187,9 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
     }
 
     /**
-     * Direct queries outside a latched frame or delivered event sample fresh metrics.
+     * Perform the actual layout for the owner-selected immutable viewport and shared pass budget.
      */
-    internal fun layoutIfNeeded(): Boolean {
-        if (lifecycle == UiLifecycle.CLOSED || layingOut) return false
-        if (!observationActive) {
-            if (!inFrame) layoutPasses = 0
-            captureViewport(host.metrics)
-        }
-
-        return settleLayout()
-    }
-
-    /**
-     * Admit ordered delivery only outside placement and painting, before input state or handlers can change.
-     */
-    internal fun beginInputViewport() {
-        check(!inputViewportActive) { "Recursive input viewport observation" }
-        check(!layingOut && !painting) { "Input delivery is not allowed during layout or paint" }
-        inputViewportActive = true
-        if (!inFrame) layoutPasses = 0
-    }
-
-    /**
-     * Capture fresh geometry within the admitted delivery's observation boundary.
-     */
-    internal fun prepareInputViewport(): Boolean {
-        check(inputViewportActive)
-        if (lifecycle == UiLifecycle.CLOSED) return false
-        captureViewport(host.metrics)
-
-        return settleLayout()
-    }
-
-    /**
-     * End the explicit observation after all ordered input callbacks, even on failure.
-     */
-    internal fun finishInputViewport() {
-        inputViewportActive = false
-    }
-
-    internal val placedUiScale: Float? get() = viewport.placed?.scale
-    internal val coherentPlacedUiScale: Float?
-        get() = placedUiScale.takeUnless { layoutDirty || layingOut || viewport.placed != viewport.selected }
-
-    /**
-     * Built-in components use the same selected viewport throughout measurement and frame work.
-     * Outside those boundaries a direct component operation samples the host once.
-     */
-    internal fun currentViewport(): UiViewport =
-        if (observationActive) checkNotNull(viewport.selected) else UiViewport(host.metrics, settings)
-
-    internal val selectedTextScale: Float
-        get() = if (observationActive) checkNotNull(viewport.selected).textScale else settings.textScale
-
-    private fun captureViewport(metrics: HostMetrics) {
-        if (lifecycle == UiLifecycle.CLOSED) return
-        val next = UiViewport(metrics, settings)
-        if (viewport.selected != next) {
-            root.layout.padding = next.padding
-            layoutDirty = true
-        }
-        // Padding invalidation succeeded before retaining the corresponding immutable observation.
-        viewport.select(next)
-    }
-
-    /**
-     * Settle only the selected host observation, including local invalidations from input callbacks.
-     */
-    internal fun settleLayout(): Boolean {
-        while (lifecycle != UiLifecycle.CLOSED && !layingOut) {
-            val captured = viewport.selected ?: return false
-            if (!captured.matches(settings)) captureViewport(captured.host)
-            val selected = viewport.selected ?: return false
-            if (!layoutDirty && viewport.placed == selected) return true
-            performLayout(selected)
-            if (lifecycle == UiLifecycle.CLOSED) return false
-            if (!layoutDirty && viewport.selected == selected && selected.matches(settings)) {
-                viewport.commit(selected)
-
-                return true
-            }
-        }
-
-        return false
-    }
-
-    private fun performLayout(selected: UiViewport) {
+    internal fun performLayout(selected: UiViewport) {
         check(++layoutPasses <= 16) { "Layout/input/style dependency did not settle within 16 passes" }
         layoutDirty = false
         val before = nodes().filterIsInstance<AbstractElement>().sumOf { it.measureCount }
@@ -319,9 +234,9 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
     internal fun sorted(element: Element) = paintChildren[element].orEmpty()
     override fun hitTest(point: Vec2): Element? = input.hitTest(point)
 
-    internal fun hasPointerCapture(element: Element) = input.hasPointerCapture(element)
+    internal fun hasPointerCapture(element: Element) = input.captures.has(element)
 
-    override fun releasePointerCapture(element: Element) = input.releasePointerCapture(element)
+    override fun releasePointerCapture(element: Element) = input.captures.release(element)
 
     override fun navigate(command: NavigationCommand): Boolean = input.navigate(command)
 
@@ -330,7 +245,7 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
     override fun frame(delta: Duration) {
         assertThread()
         check(lifecycle != UiLifecycle.CLOSED) { "Cannot frame a closed Ui" }
-        check(!inFrame && !inputViewportActive) { "Recursive Ui.frame or frame during input delivery" }
+        check(!inFrame && !viewport.inputActive) { "Recursive Ui.frame or frame during input delivery" }
         require(delta.isFinite() && !delta.isNegative())
 
         inFrame = true
@@ -343,11 +258,11 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
                 if (lifecycle == UiLifecycle.CLOSED) return
             }
 
-            captureViewport(host.metrics)
+            viewport.capture(host.metrics)
             if (lifecycle == UiLifecycle.CLOSED) return
-            frameViewportActive = true
-            if (viewport.selected?.host?.drawable != true) {
-                if (lifecycle != UiLifecycle.SUSPENDED) input.cancelCaptures()
+            viewport.frameActive = true
+            if (!viewport.drawable) {
+                if (lifecycle != UiLifecycle.SUSPENDED) input.captures.cancel()
                 if (lifecycle == UiLifecycle.CLOSED) return
                 lifecycle = UiLifecycle.SUSPENDED
                 host.drainEvents()
@@ -371,22 +286,22 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
 
             val resumed = lifecycle == UiLifecycle.SUSPENDED
             lifecycle = UiLifecycle.ACTIVE
-            if (!layoutIfNeeded()) return
+            if (!viewport.query()) return
             host.drainEvents()
             if (lifecycle == UiLifecycle.CLOSED) return
 
-            captureViewport(host.metrics)
+            viewport.capture(host.metrics)
             if (lifecycle == UiLifecycle.CLOSED) return
-            if (viewport.selected?.host?.drawable != true) {
-                input.cancelCaptures()
+            if (!viewport.drawable) {
+                input.captures.cancel()
                 if (lifecycle != UiLifecycle.CLOSED) lifecycle = UiLifecycle.SUSPENDED
                 return
             }
 
-            if (!layoutIfNeeded()) return
-            input.cancelCaptures { !effective(it) }
+            if (!viewport.query()) return
+            input.captures.cancel { !effective(it) }
             if (focus.focused?.let { !effective(it) } == true) focus.clear()
-            if (!input.settleHover()) return
+            if (!input.pointer.settle()) return
 
             var all = nodes()
             var updatePass = 0
@@ -423,8 +338,8 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
                     if (lifecycle == UiLifecycle.CLOSED) return
                 }
                 if (!layoutDirty && updateLayoutVersion == layoutVersion) break
-                if (!layoutIfNeeded()) return
-                if (!input.settleHover()) return
+                if (!viewport.query()) return
+                if (!input.pointer.settle()) return
                 all = nodes()
             } while (true)
 
@@ -454,7 +369,7 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
             session.submit(frame, commands)
             statistics = FrameStatistics(all.size, measuredNodes, painted, commands.size, layoutPasses, all.count(::visibleAttached))
         } finally {
-            frameViewportActive = false
+            viewport.frameActive = false
             inFrame = false
         }
     }
@@ -472,7 +387,7 @@ internal class SimpleUi(override val host: UiHost, override val backend: UiBacke
             }
         }
         try {
-            cleanup { input.cancelCaptures() }
+            cleanup { input.captures.cancel() }
             cleanup { focus.clear() }
             cleanup { subscription.close() }
             synchronized(posted) { posted.clear() }

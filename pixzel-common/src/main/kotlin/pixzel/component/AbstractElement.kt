@@ -332,7 +332,8 @@ abstract class AbstractElement(final override val id: String = "") : Element {
             Constraints(maxWidth = w, maxHeight = h)
         } ?: constraints
         val textScale = viewport?.textScale ?: 1f
-        if (!measureDirty && owner != null && cachedConstraints == constraints && cachedTextScale == textScale && cachedRootSize == rootSize) {
+        val sameGeometry = cachedConstraints == constraints && cachedTextScale == textScale && cachedRootSize == rootSize
+        if (!measureDirty && owner != null && sameGeometry) {
             return cachedPlaceable!!
         }
 

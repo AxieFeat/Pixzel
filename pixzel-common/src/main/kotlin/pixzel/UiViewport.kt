@@ -17,16 +17,6 @@ import pixzel.surface.Vec2
  */
 internal data class UiViewport(val host: HostMetrics, val scale: Float, val textScale: Float) {
 
-    /**
-     * Capture both local scales from one immutable settings value.
-     */
-    constructor(host: HostMetrics, settings: UiSettings) : this(host, settings.uiScale, settings.textScale)
-
-    /**
-     * Check whether the current local scales still match this selected pass.
-     */
-    fun matches(settings: UiSettings): Boolean = scale == settings.uiScale && textScale == settings.textScale
-
     val logicalSize = Size(host.logicalSize.width / scale, host.logicalSize.height / scale)
     val padding = Insets(
         host.safeInsets.left / scale,
@@ -36,6 +26,16 @@ internal data class UiViewport(val host: HostMetrics, val scale: Float, val text
     )
 
     val safeArea = padding.inset(Rect(0f, 0f, logicalSize.width, logicalSize.height))
+
+    /**
+     * Capture both local scales from one immutable settings value.
+     */
+    constructor(host: HostMetrics, settings: UiSettings) : this(host, settings.uiScale, settings.textScale)
+
+    /**
+     * Check whether the current local scales still match this selected pass.
+     */
+    fun matches(settings: UiSettings): Boolean = scale == settings.uiScale && textScale == settings.textScale
 
     /**
      * Describes a draw against this exact measured viewport, never an independently sampled size.
@@ -54,14 +54,14 @@ internal data class UiViewport(val host: HostMetrics, val scale: Float, val text
  * Independently implemented Ui instances retain their own sampling contract.
  */
 internal fun Ui.currentViewport(): UiViewport =
-    if (this is SimpleUi) currentViewport() else UiViewport(host.metrics, settings)
+    if (this is SimpleUi) viewport.current else UiViewport(host.metrics, settings)
 
 /**
  * Convert actual placed geometry back into host units, such as for an IME caret.
  */
-internal fun Ui.placedViewportScale(): Float? = if (this is SimpleUi) coherentPlacedUiScale else settings.uiScale
+internal fun Ui.placedViewportScale(): Float? = if (this is SimpleUi) viewport.coherentScale else settings.uiScale
 
 /**
  * Text measurement, preparation and field shaping use the selected layout pass's scale.
  */
-internal fun Ui.selectedTextScale(): Float = if (this is SimpleUi) selectedTextScale else settings.textScale
+internal fun Ui.selectedTextScale(): Float = if (this is SimpleUi) viewport.selectedTextScale else settings.textScale

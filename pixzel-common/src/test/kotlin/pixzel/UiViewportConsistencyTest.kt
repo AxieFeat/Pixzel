@@ -29,7 +29,7 @@ import kotlin.time.Duration
 class UiViewportConsistencyTest {
 
     @Test
-    fun changingHostObservationsNeverMixFrameGeometry() {
+    fun hostSnapshotsNeverMix() {
         val delegate = TestHost.of()
         val observations = listOf(
             HostMetrics(Size(320f, 200f), Size(640f, 400f), Insets(10f, 4f, 12f, 6f), generation = 1),
@@ -57,7 +57,7 @@ class UiViewportConsistencyTest {
     }
 
     @Test
-    fun scaleChangeReprojectsLastHostPointerAndFreshInputUsesActualPlacement() {
+    fun pointerScaleAndFreshInput() {
         val host = TestHost.of(400, 300, 800, 600)
         val backend = RecordingBackend.of()
         val ui = ui(host, backend, FixedFontTextService.of())
@@ -94,7 +94,7 @@ class UiViewportConsistencyTest {
     }
 
     @Test
-    fun layoutCallbackSettlesSelectedScaleAndRootEnvironmentInvalidatesFixedChildCache() {
+    fun layoutScaleAndRootCache() {
         val host = TestHost.of(320, 200)
         val backend = RecordingBackend.of()
         val ui = ui(host, backend, FixedFontTextService.of())
@@ -131,7 +131,7 @@ class UiViewportConsistencyTest {
     }
 
     @Test
-    fun hostAndRendererChangesDuringPaintSkipSubmissionAndRecoverOnNextFrame() {
+    fun stalePaintSkipsSubmission() {
         val host = TestHost.of(320, 200)
         val recording = RecordingBackend.of()
         val backend = object : UiBackend by recording {
@@ -160,7 +160,7 @@ class UiViewportConsistencyTest {
     }
 
     @Test
-    fun imeCaretSkipsDirtyGeometryAndUsesNextPlacedScale() {
+    fun imeUsesPlacedScale() {
         val delegate = TestHost.of(800, 600)
         val carets = mutableListOf<Rect>()
         val host = object : UiHost by delegate {
