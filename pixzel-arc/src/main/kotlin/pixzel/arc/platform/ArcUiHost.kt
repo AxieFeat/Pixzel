@@ -57,10 +57,13 @@ class ArcUiHost private constructor(private val window: Window) : UiHost {
             val seq = source.sequence
             fun mods(m: KeyModifiers) = Modifiers(m.shift, m.control, m.alt, m.meta)
             val event: InputEvent? = when (source) {
-                is PointerMotion -> {
-                    pointer = Vec2(source.x.toFloat(), source.y.toFloat())
-                    PointerEvent(PointerAction.MOVE, pointer, sequence = seq, timestamp = time, hostId = hostId)
-                }
+                is PointerMotion -> PointerEvent(
+                    PointerAction.MOVE,
+                    rememberPointer(source.x, source.y),
+                    sequence = seq,
+                    timestamp = time,
+                    hostId = hostId
+                )
 
                 is PointerBoundary -> PointerEvent(
                     if (source.entered) PointerAction.ENTER else PointerAction.LEAVE,
@@ -72,7 +75,7 @@ class ArcUiHost private constructor(private val window: Window) : UiHost {
 
                 is PointerButton -> PointerEvent(
                     if (source.action == ArcKeyAction.RELEASE) PointerAction.UP else PointerAction.DOWN,
-                    Vec2(source.x.toFloat(), source.y.toFloat()),
+                    rememberPointer(source.x, source.y),
                     buttons.indexOf(source.button).takeIf { it >= 0 } ?: return@receive false,
                     modifiers = mods(source.modifiers),
                     sequence = seq,
@@ -81,7 +84,7 @@ class ArcUiHost private constructor(private val window: Window) : UiHost {
                 )
 
                 is PointerWheel -> WheelEvent(
-                    Vec2(source.x.toFloat(), source.y.toFloat()),
+                    rememberPointer(source.x, source.y),
                     Vec2(source.deltaX.toFloat(), source.deltaY.toFloat()),
                     seq,
                     time,
@@ -114,6 +117,13 @@ class ArcUiHost private constructor(private val window: Window) : UiHost {
             }
         }
     }
+
+    /**
+     * Arc boundary events have no coordinates. Keep the latest actually observed logical cursor position,
+     * including buttons and wheels delivered without an intervening movement.
+     */
+    private fun rememberPointer(x: Double, y: Double): Vec2 =
+        Vec2(x.toFloat(), y.toFloat()).also { pointer = it }
 
     override fun drainEvents() = window.events.drain()
     override fun readClipboard() = runCatching { window.clipboardText }
